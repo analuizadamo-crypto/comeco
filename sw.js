@@ -1,6 +1,6 @@
 // Começo service worker — makes the app open offline. Bump VERSION when you change index.html.
-const VERSION = 'comeco-v29';
-const CORE = ['./', './index.html', './manifest.webmanifest', './apple-touch-icon.png', './icon-192.png', './icon-512.png', './finals.html'];
+const VERSION = 'comeco-v30';
+const CORE = ['./', './index.html', './manifest.webmanifest', './apple-touch-icon.png', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(CORE)).then(() => self.skipWaiting()));

@@ -255,8 +255,6 @@ h3{font-size:1.25rem;margin:22px 0 10px}
 nav{position:fixed;left:0;right:0;bottom:0;z-index:20;background:color-mix(in srgb,var(--bg) 88%,transparent);
   -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
 nav .in{max-width:540px;margin:0 auto;display:grid;grid-template-columns:repeat(4,1fr)}
-#finWrap{margin:14px 0;border-radius:22px;overflow:hidden;background:#0b0b10}
-#finWrap iframe{display:block;width:100%;border:0;height:1600px;background:#0b0b10}
 nav button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:9px 0 8px;min-height:64px;font-size:.74rem;color:var(--muted);font-weight:600}
 nav button .e{font-size:1.4rem;filter:grayscale(.6);opacity:.75}
 nav button.on{color:var(--ink)}
@@ -338,6 +336,45 @@ details.help ol{padding-left:20px;margin:8px 0 0}
 @keyframes fly{0%{transform:translate(0,0) scale(.4) rotate(0);opacity:0}15%{transform:translate(4px,-14px) scale(1.1) rotate(-10deg);opacity:1}
   100%{transform:translate(120px,-260px) scale(.8) rotate(35deg);opacity:0}}
 @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+
+/* 📷 plano do dia / ✅ o que eu fiz */
+.homegrid .col{min-width:0}
+.dphs{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
+.dph{position:relative;aspect-ratio:4/3;border-radius:20px;border:1.5px dashed var(--line);background:var(--card);display:flex;align-items:center;justify-content:center;
+  overflow:hidden;padding:10px;font-weight:600;font-size:.92rem;text-align:center}
+.dph.has{border-style:solid;align-items:flex-end}
+.dph img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.dph.has span{position:relative;background:rgba(20,13,9,.55);color:#FBF5EA;padding:4px 10px;border-radius:999px;font-size:.75rem}
+.dphbig{display:block;width:100%;max-height:68vh;object-fit:contain;border-radius:18px;background:var(--soft);margin-top:10px}
+.wdays{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(98px,1fr);gap:8px;overflow-x:auto;padding-bottom:6px;margin:8px 0 12px}
+.wday{background:var(--card);border:1.5px solid var(--line);border-radius:16px;padding:8px}
+.wday.today{border-color:var(--amber)}
+.wdh{font-size:.8rem;margin-bottom:6px}
+.wths{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.wth{aspect-ratio:3/4;border-radius:10px;overflow:hidden;background:var(--soft);display:grid;place-items:center;font-size:.95rem}
+.wth img{width:100%;height:100%;object-fit:cover;display:block}
+.wth.empty{opacity:.55}
+
+/* 🖥️ computer layout (the phone stays exactly as it is below 900px) */
+@media (min-width:900px){
+  body{padding-bottom:32px;padding-left:220px}
+  nav{top:0;bottom:0;right:auto;width:220px;border-top:0;border-right:1px solid var(--line);padding:96px 12px 20px}
+  nav .in{display:flex;flex-direction:column;gap:4px;max-width:none}
+  nav button{flex-direction:row;justify-content:flex-start;gap:12px;padding:12px 14px;min-height:50px;font-size:1rem;border-radius:14px}
+  nav button.on{background:color-mix(in srgb,var(--amber) 16%,transparent)}
+  .wrap{max-width:1200px;padding:0 32px}
+  .homegrid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:28px;align-items:start}
+  .homegrid .now{margin-top:12px}
+  .grid{grid-template-columns:repeat(3,1fr)}
+  .tiles{grid-template-columns:repeat(3,1fr)}
+  .wdays{grid-auto-flow:row;grid-template-columns:repeat(7,minmax(0,1fr));overflow:visible}
+  .garden svg{display:block;max-height:240px;margin:0 auto}
+  .sheet{top:50%;bottom:auto;left:calc(50% + 110px);right:auto;transform:translate(-50%,-50%);width:min(640px,calc(100vw - 280px));max-width:none;
+    border-radius:28px;max-height:86vh;padding:18px 24px 24px;animation:fade .2s}
+  .sheet.tall{height:auto;max-height:86vh}
+  .sheet .grab{display:none}
+  #toast{left:calc(50% + 110px);bottom:32px}
+}
 </style>
 </head>
 <body>
@@ -347,8 +384,6 @@ details.help ol{padding-left:20px;margin:8px 0 0}
     <button class="iconbtn" data-a="settings" aria-label="Ajustes">⚙️</button>
   </div></header>
   <main id="view"></main>
-  <div id="viewB"></div>
-  <div id="finWrap"></div>
 </div>
 <nav><div class="in">
   <button data-a="nav" data-v="home"><span class="e">☀️</span>Começar</button>
@@ -359,6 +394,7 @@ details.help ol{padding-left:20px;margin:8px 0 0}
 <div id="overlay"></div>
 <div id="sheet"></div>
 <div id="yay"></div>
+<input type="file" id="dayFile" accept="image/*" hidden>
 <div id="ring"></div>
 <div id="toast" role="status" aria-live="polite"></div>
 
@@ -393,15 +429,13 @@ const FOCUS_LINES = [
   "Ombros soltos, água do lado. Vamos.",
   "Cada minuto aqui é um presente pro futuro você."
 ];
+/* only for a fresh install: she renames/creates her own in ⚙️ (saved ones are never replaced) */
 const DEFAULT_SUBJECTS = [
-  {id:'bch',  name:'Biochem',               emoji:'🧬', goal:10, kw:'BCH, Biochem, Bioquímica', study:true,  prio:true, color:'#E8680C'},
-  {id:'phy',  name:'Physics',               emoji:'🧲', goal:10, kw:'PHY, PHYS, Physics, Física', study:true, prio:true, color:'#4F84A4'},
-  {id:'other',name:'Other classes',         emoji:'📚', goal:0,  kw:'WST, Class, Aula',          study:true,  prio:false, color:'#9C9638'},
-  {id:'prep', name:'Prep',                  emoji:'🛠️', goal:0,  kw:'Prep, Planejar, Planning',  study:false, prio:false, color:'#F0B20B'},
-  {id:'lab',  name:'Lab/Research',          emoji:'🔬', goal:0,  kw:'Lab, Research, Pesquisa',   study:false, prio:false, color:'#3F8A7A'},
-  {id:'gym',  name:'Gym/Health',            emoji:'🏃‍♀️', goal:0,  kw:'Gym, Academia, Run',      study:false, prio:false, color:'#65A547'},
-  {id:'work', name:'Work',                  emoji:'🩺', goal:0,  kw:'Shift, PCA, Work, Plantão',  study:false, prio:false, color:'#A26552'},
-  {id:'med',  name:'Med school application',emoji:'✉️', goal:0,  kw:'AMCAS, Med app, Application, Personal statement', study:false, prio:false, color:'#3B4C94'}
+  {id:'study', name:'Estudo',   emoji:'📚', goal:10, kw:'Estudo, Study, Aula, Class', study:true,  prio:true,  color:'#E8680C'},
+  {id:'other', name:'Outros',   emoji:'⭐', goal:0,  kw:'',                           study:true,  prio:false, color:'#9C9638'},
+  {id:'prep',  name:'Prep',     emoji:'🛠️', goal:0,  kw:'Prep, Planejar, Planning',   study:false, prio:false, color:'#F0B20B'},
+  {id:'gym',   name:'Gym/Saúde',emoji:'🏃‍♀️', goal:0,  kw:'Gym, Academia, Run',        study:false, prio:false, color:'#65A547'},
+  {id:'work',  name:'Trabalho', emoji:'💼', goal:0,  kw:'Work, Trabalho, Shift',      study:false, prio:false, color:'#A26552'}
 ];
 const RX_EXAM = /\b(exams?|provas?|midterms?)\b/i;
 const RX_DUE  = /\b(due|entrega)\b/i;
@@ -439,10 +473,10 @@ const dayOfYear = () => { const n = new Date(); return Math.floor((n - new Date(
 /* ==================== state + storage ==================== */
 function defaults(){
   return { v:1,
-    settings:{ name:'', ring:true, why:'Medicina. Saúde para quem mais precisa.', calUrl:'', block:50, brk:10, screenGoal:120,
-      dayStart:'07:00', dayEnd:'22:00', theme:'auto', prepBase:10, semName:'Fall 2026', semStart:'2026-08-24', semEnd:'2026-12-18',
+    settings:{ name:'', ring:true, why:'Escreve aqui o seu porquê (em ⚙️).', calUrl:'', block:50, brk:10, screenGoal:120,
+      dayStart:'07:00', dayEnd:'22:00', theme:'auto', prepBase:10, semName:'Semestre', semStart:dk(), semEnd:addDays(dk(), 120),
       subjects: clone(DEFAULT_SUBJECTS) },
-    sessions:[], days:{}, timer:null, brk:null, alarms:[], cal:{at:0, events:[], err:''}, cx:{lec:{}, done:{}, phyT:{}, phyL:{}}, archive:[], lastSubj:'bch', lastBackup:0, wait:[], prepAdded:true, prepV2:true };
+    sessions:[], days:{}, timer:null, brk:null, alarms:[], cal:{at:0, events:[], err:''}, archive:[], lastSubj:'study', lastBackup:0, wait:[], prepAdded:true, prepV2:true };
 }
 function load(){
   const d = defaults(); let s = null;
@@ -468,8 +502,6 @@ function normalize(s){
   if (!Array.isArray(s.wait)) s.wait = [];
   if (!s.prepV2) { if (s.settings.prepBase === 15) s.settings.prepBase = 10; s.prepV2 = true; }
   if (s.settings.ring === undefined) s.settings.ring = true;
-  if (!s.cx || typeof s.cx !== 'object') s.cx = {lec:{}, done:{}};
-  s.cx.lec = s.cx.lec || {}; s.cx.done = s.cx.done || {}; s.cx.phyT = s.cx.phyT || {}; s.cx.phyL = s.cx.phyL || {};
   s.settings.subjects.forEach((x, i) => { if (!x.color) x.color = PALETTE[i % PALETTE.length]; else if (OLD_COLORS[x.color]) x.color = OLD_COLORS[x.color]; });
   return s;
 }
@@ -484,16 +516,37 @@ try { navigator.storage && navigator.storage.persist && navigator.storage.persis
 let PH = [];
 const IDB = {
   db: null,
-  open(){ return new Promise((res, rej) => { try { const r = indexedDB.open('comeco', 1);
-    r.onupgradeneeded = () => r.result.createObjectStore('photos', {keyPath:'id'});
+  open(){ return new Promise((res, rej) => { try { const r = indexedDB.open('comeco', 2);
+    r.onupgradeneeded = () => { const db = r.result;
+      if (!db.objectStoreNames.contains('photos')) db.createObjectStore('photos', {keyPath:'id'});        // mood board
+      if (!db.objectStoreNames.contains('dayPhotos')) db.createObjectStore('dayPhotos', {keyPath:'id'}); // id = 'YYYY-MM-DD:plan' | 'YYYY-MM-DD:done'
+    };
     r.onsuccess = () => res(IDB.db = r.result); r.onerror = () => rej(r.error); } catch(e) { rej(e); } }); },
-  async tx(mode, fn){ const db = IDB.db || await IDB.open(); return new Promise((res, rej) => { const t = db.transaction('photos', mode), st = t.objectStore('photos');
+  async tx(mode, fn, store='photos'){ const db = IDB.db || await IDB.open(); return new Promise((res, rej) => { const t = db.transaction(store, mode), st = t.objectStore(store);
     const out = fn(st); t.oncomplete = () => res(out && out.result); t.onerror = () => rej(t.error); }); },
   all(){ return IDB.tx('readonly', st => st.getAll()); },
   put(o){ return IDB.tx('readwrite', st => st.put(o)); },
   del(id){ return IDB.tx('readwrite', st => st.delete(id)); },
-  clear(){ return IDB.tx('readwrite', st => st.clear()); }
+  clear(){ return IDB.tx('readwrite', st => st.clear()); },
+  dget(id){ return IDB.tx('readonly', st => st.get(id), 'dayPhotos'); },
+  dput(o){ return IDB.tx('readwrite', st => st.put(o), 'dayPhotos'); },
+  ddel(id){ return IDB.tx('readwrite', st => st.delete(id), 'dayPhotos'); },
+  dall(){ return IDB.tx('readonly', st => st.getAll(), 'dayPhotos'); },
+  dclear(){ return IDB.tx('readwrite', st => st.clear(), 'dayPhotos'); }
 };
+/* day photos are read on demand (a semester of them would be heavy to keep in memory) */
+const DPH = {};
+function dph(k, kind){
+  const id = k + ':' + kind;
+  if (!(id in DPH)) { DPH[id] = null; IDB.dget(id).then(o => { if (o && o.data) { DPH[id] = o.data; safeRender(); } }).catch(() => {}); }
+  return DPH[id];
+}
+async function setDayPhoto(k, kind, file){
+  try { toast('Guardando foto…'); const data = await shrink(file, 1600); const id = k + ':' + kind;
+    await IDB.dput({id, k, kind, data, at: Date.now()}); DPH[id] = data; toast(kind === 'plan' ? '📷 Plano guardado' : '✅ Guardado. Olha o que você fez! 🐞');
+  } catch(e) { toast('Não consegui ler essa foto 😕'); }
+  render();
+}
 async function loadPhotos(){ try { PH = ((await IDB.all()) || []).sort((a, b) => a.at - b.at); } catch(e) { PH = []; } }
 function shrink(file, max=1100){
   return new Promise((res, rej) => { const fr = new FileReader(); fr.onerror = rej;
@@ -510,27 +563,6 @@ async function addPhotos(files){
 }
 const photoOfDay = () => PH.length ? PH[dayOfYear() % PH.length] : null;
 
-/* ==================== 📅 Finals: finals.html is the source of truth during finals ==================== */
-let FIN = [];
-const FIN_AREA = {b:['bch','Biochem'], p:['phy','Physics'], c:['', 'CHC'], w:['', 'WST'], o:['', 'Outros']};
-const FIN_COLOR = {b:'#ff6b9a', p:'#5ec8ff', c:'#ff9a62', w:'#c6a8ff', o:'#9aa0a6'};
-async function loadFinals(){
-  try { const r = await fetch('finals.html'); const txt = await r.text(); const m = txt.match(/const D=(\[[\s\S]*?\n\]);/);
-    if (m) { FIN = new Function('return ' + m[1])(); safeRender(); } } catch(e) {}
-}
-const finDay = k => FIN.find(d => d.id === k) || null;
-const finSt = () => { try { return JSON.parse(localStorage.getItem('pf-finals') || '{}') || {}; } catch(e) { return {}; } };
-function finSet(key, on){ const st = finSt(); if (on) st[key] = 1; else delete st[key]; try { localStorage.setItem('pf-finals', JSON.stringify(st)); } catch(e) {} }
-const finMode = () => !!finDay(dk());
-function vFinDay(d){
-  const st = finSt(), li = (t, key) => `<div class="task ${st[d.id + ':' + key] ? 'done' : ''}"><button class="check" data-a="finCheck" data-v="${esc(d.id + ':' + key)}" aria-label="Feito">${st[d.id + ':' + key] ? '✓' : ''}</button>
-    <span class="tx"><i style="display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:${FIN_COLOR[t[0]] || 'var(--muted)'}"></i><b>${esc(t[1])}</b>${t[2] ? `<br><span class="muted small">${esc(t[2])}</span>` : ''}</span></div>`;
-  return `<p class="small" style="margin:0 0 8px"><b>Por que hoje:</b> ${esc(d.why)}</p>
-    ${d.fixed.length ? `<p class="muted small" style="margin:0 0 6px">🕐 ${d.fixed.map(esc).join(' · ')}</p>` : ''}
-    <p class="small" style="margin:10px 0 0"><b>Obrigatório</b></p>${d.must.map((t, i) => li(t, 'm' + i)).join('')}
-    ${d.bonus.length ? `<p class="small" style="margin:12px 0 0"><b>Bônus: se fizer, você é foda</b></p>${d.bonus.map((t, i) => li(t, 'b' + i)).join('')}` : ''}
-    <button class="btn ghost wide" data-a="finalsOpen">📅 Abrir o calendário completo</button>`;
-}
 const ui = { view:'home', open:{}, wOff:0, wmode:'week', focusMin:false, sheet:null, addSubj:null, addDay:'today', card:null };
 
 /* ==================== data helpers ==================== */
@@ -595,7 +627,7 @@ const STEP_MINS = [5, 10, 15, 20, 25, 30, 45, 60];
 const ptsOf = m => Math.round((m || 0) / 15 * 10) / 10;
 const ptsTxt = n => (Math.round(n * 10) / 10).toLocaleString('pt-BR') + ' pt';
 const guessMin = t => { const m = String(t).match(/(\d+)\s*-?\s*min/i); return m ? Math.min(120, Math.max(5, +m[1])) : 15; };
-const isPrepTxt = t => /\b(mandar|enviar|send|organizar|planejar|reorganizar|calend[aá]rio|fazer (os )?cards|criar (os )?cards|make (anki )?cards)\b/i.test(t) && !/\b(revisar|review|estudar)\b/i.test(t);
+const isPrepTxt = t => /\b(mandar|enviar|send|organizar|planejar|reorganizar|calend[aá]rio|fazer (os )?cards|criar (os )?cards|make cards)\b/i.test(t) && !/\b(revisar|review|estudar)\b/i.test(t);
 function stepPts(st){ return st.prep ? 0 : ptsOf(st.min); }
 function taskPts(t){ const S2 = (t.steps || []); return {done: S2.filter(x => x.done).reduce((a, x) => a + stepPts(x), 0), all: S2.reduce((a, x) => a + stepPts(x), 0)}; }
 function dayPts(k){ return tasksOf(k).reduce((a, t) => a + taskPts(t).done, 0); }
@@ -603,8 +635,7 @@ function dayPts(k){ return tasksOf(k).reduce((a, t) => a + taskPts(t).done, 0); 
 /* ==================== prep budget: a daily allowance; past it, prep counts AGAINST study time ==================== */
 function prepBudget(k){
   const parts = [[S.settings.prepBase, 'planejar o dia + buffer']];
-  if (BCH_LECS.includes(k) || (isPhyLec(k) && k !== '2026-11-12')) parts.push([10, 'dia de aula: mandar pro Claude / Anki']);
-  else if (parseYmd(k).getDay() === 0) parts.push([10, 'domingo: reorganizar a semana']);
+  if (parseYmd(k).getDay() === 0) parts.push([10, 'domingo: reorganizar a semana']);
   return {min: parts.reduce((a, [m]) => a + m, 0), parts};
 }
 const hasPrep = () => subjects().some(s => s.id === 'prep');
@@ -647,8 +678,8 @@ function countdown(e){
 function deadlines(days){
   const now = Date.now(), t0 = new Date(); t0.setHours(0,0,0,0);
   const lim = t0.getTime() + (days+1)*864e5;
-  return events().concat(builtins()).filter(e => (e.builtin || RX_EXAM.test(e.title) || RX_DUE.test(e.title)) && e.en > now && e.s < lim)
-    .map(e => ({...e, exam: e.builtin ? e.exam : RX_EXAM.test(e.title), dd: Math.max(0, diffDays(ymd(new Date()), ymd(new Date(e.s))))}))
+  return events().filter(e => (RX_EXAM.test(e.title) || RX_DUE.test(e.title)) && e.en > now && e.s < lim)
+    .map(e => ({...e, exam: RX_EXAM.test(e.title), dd: Math.max(0, diffDays(ymd(new Date()), ymd(new Date(e.s))))}))
     .sort((a, b) => a.s - b.s);
 }
 async function fetchCal(manual){
@@ -691,251 +722,29 @@ function freeNow(){
   return {cur, curTitle: curEv ? curEv.title : '', from, to, freeMin: Math.max(0, Math.round((to - from)/6e4)), late: from >= end};
 }
 
-/* ==================== class context: BCH 4024 + PHY 2053 (Fall 2026) ==================== */
-const BCH_LECS = ['11-02','11-03','11-04','11-06','11-09','11-10','11-11','11-13','11-16','11-17','11-18','11-20','11-30','12-01','12-02'].map(d => '2026-' + d);
-const atK = (k, hm) => { const d = parseYmd(k), [h, m] = hm.split(':').map(Number); d.setHours(h, m, 0, 0); return d.getTime(); };
-const BUILTIN = [
-  {id:'bch-q10',  title:'BCH Quiz 10',               k:'2026-11-09', t:'23:59', subj:'bch', kind:'quiz'},
-  {id:'bch-q11',  title:'BCH Quiz 11',               k:'2026-11-15', t:'23:59', subj:'bch', kind:'quiz'},
-  {id:'bch-q12',  title:'BCH Quiz 12',               k:'2026-11-22', t:'23:59', subj:'bch', kind:'quiz'},
-  {id:'bch-q13',  title:'BCH Quiz 13 (practice)',    k:'2026-12-06', t:'23:59', subj:'bch', kind:'quiz'},
-  {id:'bch-pe4',  title:'BCH Practice Exam 4 (+5)',  k:'2026-12-07', t:'10:00', subj:'bch', kind:'practice'},
-  {id:'bch-ex4',  title:'BCH EXAM 4 (sem makeup)',   k:'2026-12-07', t:'10:00', subj:'bch', kind:'exam'},
-  {id:'phy-mk',   title:'PHY EXAM 2 makeup',         k:'2026-12-10', t:'10:00', subj:'phy', kind:'exam'},
-  {id:'phy-hw12', title:'PHY HW12 DUE',              k:'2026-11-16', t:'12:00', subj:'phy', kind:'hw'},
-  {id:'phy-q-last',title:'PHY quiz HW12 (último)',   k:'2026-11-18', t:'11:45', subj:'phy', kind:'quiz'},
-  {id:'phy-lab1', title:'PHY makeup lab · NPB',      k:'2026-11-19', t:'13:55', subj:'phy', kind:'event'},
-  {id:'phy-lab2', title:'PHY makeup lab · NPB',      k:'2026-11-20', t:'13:55', subj:'phy', kind:'event'},
-  {id:'phy-hw13', title:'PHY HW13 DUE (último)',     k:'2026-12-02', t:'11:00', subj:'phy', kind:'hw'},
-  {id:'phy-final',title:'PHY EXAM 3 (cumulativa)',   k:'2026-12-08', t:'12:30', subj:'phy', kind:'exam'}
-];
-const KIND_RX = {quiz:/quiz/i, practice:/practice/i, exam:/exam|final|prova|midterm/i, event:/lab/i, hw:/\bhw\b|homework|due/i};
-const sid = x => subjects().some(s => s.id === x) ? x : fallbackSubj();
-/* built-in dates; hidden once marked done, or when the calendar already has the same class + type that day */
-function builtins(){
-  const cal = events();
-  return BUILTIN.filter(b => !S.cx.done[b.id]).map(b => {
-    const t = atK(b.k, b.t);
-    return {title:b.title, allDay:false, s:t, en:t + (b.kind === 'exam' ? 2*36e5 : 6e4), id:b.id, subj:b.subj, kind:b.kind, exam:b.kind === 'exam', builtin:true};
-  }).filter(b => !cal.some(e => ymd(new Date(e.s)) === ymd(new Date(b.s)) && matchSubj(e.title) === b.subj && KIND_RX[b.kind].test(e.title)));
-}
-const isPhyLec = k => { const wd = parseYmd(k).getDay(); return (wd === 2 || wd === 4) && k >= '2026-11-01' && k <= '2026-12-02' && k !== '2026-11-24' && k !== '2026-11-26'; };
-/* today's short class checklist */
-function classItems(k){
-  const L = [], add = (id, t) => L.push({id, t});
-  if (k < '2026-11-01' || k > '2026-12-10') return L;
-  const wd = parseYmd(k).getDay(), tg = k >= '2026-11-23' && k <= '2026-11-29';
-  if (k === '2026-11-10' || k === '2026-11-11') add('phy-allday', '🧲 Dia todo de física — problemas do Exam 2 (master exam, old exams, HW 5–10)');
-  if (k === '2026-11-12') { add('phy-light', '🧲 Revisão leve nos intervalos livres'); add('phy-eat', '🍲 Comer e descansar antes da prova'); add('phy-go', '🚶‍♀️ Sair às 7 → testing center, prova 7:15 PM'); }
-  if (isPhyLec(k)) add('perusall', '📖 Perusall até 9 AM');
-  if (wd === 4 && !tg && k <= '2026-12-03') add('phy-lab', '🔬 Lab de física 9:35–11:30');
-  if (BCH_LECS.includes(k)) add('bch-lec', '🧬 BCH lecture 10:40 (iClicker!)');
-  if (isPhyLec(k)) add('phy-lec', '🧲 PHY lecture 11:45');
-  if (wd === 1 && k >= '2026-11-09' && k <= '2026-11-16') add('phy-hw', k === '2026-11-16' ? '🧲 HW12 até 12:00' : '🧲 Mastering HW até 12:00');
-  if (k === '2026-12-01') add('phy-hw13', '🧲 Entregar HW13 hoje (último)');
-  if (k === '2026-12-02') add('phy-hw', '🧲 HW13 até 11:00 (se ainda não entregou)');
-  if (k === '2026-12-08') add('phy-ex3', '📝 PHY EXAM 3 · 12:30–2:30 PM');
-  if (k === '2026-12-09') add('phy-sprint', '🧲 Sprint pro Exam 2 makeup');
-  if (k === '2026-12-10') add('phy-mk', '📝 PHY EXAM 2 makeup · 10:00 AM');
-  if (wd === 3 && !tg && k !== '2026-11-11' && k <= '2026-11-18') add('phy-quiz', k === '2026-11-18' ? '🧲 Quiz HW12 11:45 — último quiz!' : '🧲 Quiz de física 11:45 (NPB 1011)');
-  if (wd === 5 && !tg && k <= '2026-12-02') add('phy-gp', '🧲 Group Problem 11:45 — contribuir');
-  if (k === '2026-11-19' || k === '2026-11-20') add('phy-mklab', '🔬 Makeup lab 1:55 PM (chegar 1:45) · NPB 1213/1219/1221');
-  if (wd === 4 && !tg && k <= '2026-12-03') add('chc', '💻 CHC research meeting 5–6 PM (Zoom)');
-  if (['2026-11-09','2026-11-16','2026-11-30'].includes(k)) add('si', '🧬 SI 6:15 PM (Zoom, câmera on)');
-  if (BCH_LECS.includes(k)) add('claude-bch', '📤 Mandar aula BCH pro Claude (transcript + slides)');
-  if (isPhyLec(k) && k !== '2026-11-12') add('claude-phy', '📤 Mandar aula PHY pro Claude');
-  for (const b of BUILTIN) if (b.kind === 'quiz' && b.subj === 'bch' && b.k === k) add('q-' + b.id, `🧬 ${b.title} até 11:59 PM`);
-  if (k === '2026-12-05' || k === '2026-12-06') add('honorlock', '🎥 Honorlock practice quiz (webcam + Wi-Fi)');
-  if (k === '2026-12-07') { add('pe4', '⏰ Practice Exam 4 até 10 AM'); add('ex4', '📝 BCH EXAM 4 até 12 PM'); }
-  if (k !== '2026-11-12' && k <= '2026-12-07') add('anki', '🃏 Anki do dia');
-  if (!['2026-11-10','2026-11-11','2026-11-12'].includes(k) && !(k >= '2026-11-23' && k <= '2026-12-01') && k <= '2026-12-07')
-    add('phy-prob', k >= '2026-12-02' ? '🧲 Física só 30–45 min (semana da Bioquímica)'
-      : k >= '2026-11-14' && k <= '2026-11-16' ? '🧲 Só HW12 — Ch 14 + 15.1–15.4. Nada mais.' : '🧲 30+ min de problemas · 1 guiado + 1 sozinha');
-  if (wd === 2 && !tg && k !== '2026-11-10' && k <= '2026-11-17') add('phy-qprep', '✏️ Prep do quiz de amanhã (1 cálculo + 1 explicação)');
-  if (wd === 5 && !tg && k <= '2026-11-20') add('phy-hwstart', '🧲 Começar a HW nova');
-  if ((wd === 6 || wd === 0) && k <= '2026-11-29' && !(k >= '2026-11-14' && k <= '2026-11-16')) add('phy-hwfin', '🧲 Terminar a HW da semana');
-  if (k === '2026-11-26') add('off', '🦃 Dia de folga. Descansa de verdade.');
-  else if (k >= '2026-11-23' && k <= '2026-12-01') add('phy-catchup', '🧲 Catch-up Ch 13–16 · 4 h hoje');
-  return L;
-}
-function clDone(k, id){
-  const d = peek(k), cl = d.cl || {};
-  return !!cl[id] || (id === 'anki' && d.anki === true) || (id.startsWith('q-') && !!S.cx.done[id.slice(2)]) || (id === 'pe4' && !!S.cx.done['bch-pe4']);
-}
-const ankiDay = k => peek(k).anki === true || !!(peek(k).cl || {}).anki;
-/* gentle notes: one at a time, ✕ hides it for today */
-function noteNow(){
-  const k = dk(), h = new Date().getHours(), d = peek(k), dis = d.dis || {}, cl = d.cl || {}, wd = parseYmd(k).getDay(), N = [];
-  const push = (id, t) => { if (!dis[id]) N.push({id, t}); };
-  if (finDay(k)) return null; // during finals the 📅 plan says it all
-  if ((k === '2026-11-18' || k === '2026-11-19') && h >= 17) push('lab-eve', '🔬 Amanhã: makeup lab 1:55 PM (chegar 1:45) · NPB 1213/1219/1221');
-  if ((k === '2026-11-19' || k === '2026-11-20') && h < 14) push('lab-day', '🔬 Hoje: makeup lab 1:55 PM — chegar 1:45 · NPB 1213/1219/1221');
-  if (!S.cx.done['bch-pe4'] && (k === '2026-12-05' || k === '2026-12-06' || (k === '2026-12-07' && h < 10))) push('pe4', '⏰ Practice Exam 4 (+5) até segunda 10 AM — não deixa passar!');
-  const wq = wd === 0 && BUILTIN.find(b => b.kind === 'quiz' && b.k === k);
-  if (wq && h >= 18 && !clDone(k, 'q-' + wq.id)) push('wq', `🧬 ${wq.title} fecha 11:59 PM — ainda dá tempo, são 25 min. Você consegue.`);
-  if (h >= 18 && isPhyLec(addDays(k, 1))) push('perusall', '📖 Perusall até 9 AM amanhã — 20 min hoje e a manhã fica leve.');
-  if (wd === 2 && h >= 17 && classItems(k).some(i => i.id === 'phy-qprep') && !cl['phy-qprep']) push('qprep', '✏️ Quiz de física amanhã 11:45 — treina 1 cálculo + 1 “explain in words”.');
-  if (h >= 12 && ((BCH_LECS.includes(k) && !cl['claude-bch']) || (isPhyLec(k) && k !== '2026-11-12' && !cl['claude-phy']))) push('claude', '📤 Mandou a aula de hoje pro Claude? Transcript + slides → Anki + questões.');
-  if (h >= 21 && k <= '2026-12-07' && !ankiDay(k)) push('anki', '🃏 Anki de hoje ainda não — 15 min antes de dormir?');
-  const un = BCH_LECS.filter(x => (x < k || (x === k && h >= 12)) && !S.cx.lec[x]).length;
-  if (un >= 2 && k <= '2026-12-07') push('lecs', `🧬 ${un} aulas do Exam 4 sem processar — uma de cada vez, começa pela mais antiga.`);
-  return N[0] || null;
-}
-/* PHY: Exam 2 topics until the makeup ends, then lectures for the Final */
-const PHY_TOPICS = [['circ','Circular motion'],['grav','Gravity'],['rot','Rotation / torque'],['eq','Equilibrium / springs'],['mom','Momentum / collisions'],['en','Work / energy']];
-const PHY_LECS = ['2026-11-03','2026-11-05','2026-11-10','2026-11-12','2026-11-17','2026-11-19','2026-12-01'];
-const PHY_LEC_TOPIC = {'2026-11-03':'13.1–13.3 Fluids','2026-11-05':'13.4–13.7 Fluid dynamics','2026-11-10':'14.1–14.5 SHM, pendula',
-  '2026-11-12':'15.1–15.4 Traveling waves','2026-11-17':'15.5–15.7 Energy, Doppler','2026-11-19':'16.1–16.4 Standing waves','2026-12-01':'16.5–16.7 Interference'};
-const PHY_HW = [['hw11','HW11','atrasada'],['hw12','HW12','seg 16/11 12:00'],['hw13','HW13','entregar ter 1/12']];
-const PHY_PHASES = [
-  ['2026-11-14','2026-11-16','14–16/11 · Só HW12','Só a HW12: Ch 14 + 15.1–15.4. Nada mais.'],
-  ['2026-11-17','2026-11-22','17–22/11 · Em dia','Ficar em dia com as aulas de 17 e 19/11. Quiz qua 18/11 (último).'],
-  ['2026-11-23','2026-12-01','23/11–1/12 · Thanksgiving','4 h/dia: aqui acontece o catch-up de Ch 13–16. Qui 26 folga. HW13 entregue ter 1/12.'],
-  ['2026-12-02','2026-12-07','2–7/12 · Bioquímica','A semana é da Bioquímica. Física só 30–45 min/dia.'],
-  ['2026-12-08','2026-12-10','8–10/12 · Provas','Exam 3 ter 8/12 12:30. Depois, sprint pro Exam 2 makeup qui 10/12 10:00.']];
-const PHY_FINALS = [['BCH Exam 4','2026-12-07','10:00','sem makeup'],['PHY Exam 3 (cumulativa)','2026-12-08','12:30','15 questões: 3 de Ch 1–5, 3 de Ch 6–10, 9 de Ch 13–16'],['PHY Exam 2 makeup','2026-12-10','10:00','']];
-const phyLeft = () => [PHY_LECS.filter(k => !S.cx.phyL[k]).length, PHY_HW.filter(([id]) => !S.cx.phyL[id]).length];
-const phyExamMode = () => Date.now() < atK('2026-11-12', '21:15');
-const nextPhyTopic = () => (PHY_TOPICS.find(([id]) => !S.cx.phyT[id]) || [])[1];
-function vPhy(){
-  const today = dk();
-  if (phyExamMode()) return `<div class="chips">${PHY_TOPICS.map(([id, t]) => { const on = !!S.cx.phyT[id];
-      return `<button class="chip ${on ? 'done' : ''}" data-a="phyT" data-v="${id}">${on ? '✓ ' : ''}${t}</button>`; }).join('')}</div>
-    <p class="muted small" style="margin:4px 0 0">Dominado = acertou um problema desse tipo <b>sozinha</b>.</p>`;
-  /* 1. countdowns: Dec 7 first (no makeup) */
-  const wdS = k => parseYmd(k).toLocaleDateString('pt-BR', {weekday:'short'}).replace('.', '');
-  let html = PHY_FINALS.filter(([, k]) => k >= today).map(([t, k, hm, note]) => { const d = diffDays(today, k);
-    return `<div class="dl ${d <= 3 ? 'soon' : ''}"><span>📝</span><span><b>${t}</b><br><span class="muted small">${wdS(k)} ${fmtDM(k)} · ${hm}${note ? ' · ' + note : ''}</span></span>
-      <span class="cd">${d === 0 ? 'hoje' : d === 1 ? 'amanhã' : `em ${d} dias`}</span></div>`; }).join('');
-  /* 5. the hard rule */
-  html += `<div class="note" style="margin:10px 0 4px"><span>⚠️ <b>Física PRONTA até 1/12.</b> De 2 a 7/12 a semana é da Bioquímica (Exam 4 sem makeup).</span></div>`;
-  /* 4. phases, current one highlighted */
-  const cur = PHY_PHASES.find(([a, b]) => today >= a && today <= b);
-  html += `<p class="muted small" style="margin:12px 0 0"><b>Fases</b></p><div class="chips">${PHY_PHASES.map(([a, b, t]) => {
-      const now = cur && cur[0] === a, past = today > b;
-      return `<span class="chip ${now ? 'on' : ''}" style="${past ? 'opacity:.45;text-decoration:line-through' : ''}">${now ? '👉 ' : ''}${t}</span>`; }).join('')}</div>`;
-  if (cur) html += `<p class="small" style="margin:0 0 6px"><b>Agora:</b> ${cur[3]}</p>`;
-  /* 2+3. lectures (pending = dashed amber, done = green ✓) and homework */
-  const chip = (id, label, future) => { const on = !!S.cx.phyL[id];
-    return `<button class="chip ${on ? 'done' : 'todo'}" style="${future && !on ? 'opacity:.5' : ''}" data-a="phyL" data-v="${id}">${on ? '✓ ' : ''}${label}</button>`; };
-  const [l, h] = phyLeft();
-  html += `<p class="muted small" style="margin:12px 0 0"><b>Aulas</b> · ${l} faltam</p>
-    <div class="chips">${PHY_LECS.map(k => chip(k, `${fmtDM(k)} · ${PHY_LEC_TOPIC[k]}`, k > today)).join('')}</div>
-    <p class="muted small" style="margin:0">Processada = mandou pro Claude + fez 1 par guiado/sozinha.</p>
-    <p class="muted small" style="margin:12px 0 0"><b>Homework</b> · ${h} faltam</p>
-    <div class="chips">${PHY_HW.map(([id, t, w]) => chip(id, `${t} · ${w}`, false)).join('')}</div>`;
-  return html;
-}
 const fmtDM = k => { const d = parseYmd(k); return `${d.getDate()}/${d.getMonth() + 1}`; };
-function vClass(k, items){
-  return items.map(i => { const dn = clDone(k, i.id);
-    return `<div class="task ${dn ? 'done' : ''}"><button class="check" data-a="cl" data-v="${i.id}" aria-label="Feito">${dn ? '✓' : ''}</button><span class="tx">${esc(i.t)}</span></div>`; }).join('');
-}
-function vLecs(){
-  const today = dk();
-  return `<div class="chips">${BCH_LECS.map(k => { const on = !!S.cx.lec[k];
-    return `<button class="chip ${on ? 'done' : ''}" style="${k > today && !on ? 'opacity:.5' : ''}" data-a="lec" data-v="${k}">${on ? '✓ ' : ''}${fmtDM(k)}</button>`; }).join('')}</div>
-    <p class="muted small" style="margin:4px 0 0">Processada = assistiu + Anki feito + questões praticadas.</p>`;
-}
 
 /* ==================== the brain: what to do next ==================== */
 function nextAction(){
-  const today = dk();
-  // 0. this week: PHY Exam 2 makeup (Thu Nov 12, 7:15 PM) above everything; BCH Quiz 10 tonight from 6 PM
-  const nowT = Date.now(), hr = new Date().getHours(), mk = atK('2026-11-12', '19:15');
-  if (nowT < mk && today >= '2026-11-08') {
-    if (today === '2026-11-12') {
-      if (hr >= 18) return {subj:sid('phy'), title:'Sair às 7 pro exame 🍀', why:'PHY Exam 2 makeup · testing center · 7:15 PM. Respira — você se preparou.', info:true};
-      return {subj:sid('phy'), title:'Physics: revisão leve', why:'Prova hoje 7:15 PM (testing center). Revisão leve nos intervalos livres — coma e descanse.', cap:30};
-    }
-    if (today === '2026-11-09' && hr >= 18 && nowT < atK('2026-11-09', '23:59') && !S.cx.done['bch-q10'])
-      return {subj:sid('bch'), title:'BCH Quiz 10', why:'Até 11:59 PM hoje · 25 min · Honorlock. Depois, volta pra física.', task:'BCH Quiz 10', dlId:'bch-q10'};
-    return {subj:sid('phy'), title:'Physics: problemas', why:`Exam 2 makeup ${countdown({s:mk, allDay:false})} · ${nextPhyTopic() ? 'próximo tipo: ' + nextPhyTopic() + ' · ' : ''}1 guiado + 1 sozinha — problemas, não leitura.`};
-  }
-  if (today === '2026-11-26' && !finDay(today)) return {subj:sid('phy'), title:'Dia de folga 🦃', why:'Thanksgiving. Hoje não tem estudo — descansa de verdade. Amanhã o catch-up continua.', info:true};
-  // 1. her choice: the pinned task, or the first one with steps → its next tiny step
-  const open = tasksOf(today).filter(t => !t.done);
-  const ch = open.find(t => t.pinned) || open.find(t => (t.steps || []).some(x => !x.done));
-  if (ch) { const sts = ch.steps || [], si = sts.findIndex(x => !x.done);
-    if (si >= 0) { const st = sts[si];
-      return {subj: st.prep && hasPrep() ? 'prep' : matchSubj(ch.t) || matchSubj(st.t) || fallbackSubj(), title: st.t, task: st.t, taskI: `${ch.i}.${si}`, stepMin: st.min,
-        why: `${ch.pinned ? '📌 ' : ''}${ch.t} · passo ${si + 1} de ${sts.length} · ${st.prep ? '🛠️ prep' : ptsTxt(stepPts(st))}`}; } }
+  const today = dk(), open = tasksOf(today).filter(t => !t.done);
+  const stepOf = t => { const sts = t.steps || [], si = sts.findIndex(x => !x.done); if (si < 0) return null; const st = sts[si];
+    return {subj: st.prep && hasPrep() ? 'prep' : matchSubj(t.t) || matchSubj(st.t) || fallbackSubj(), title: st.t, task: st.t, taskI: `${t.i}.${si}`, stepMin: st.min,
+      why: `${t.pinned ? '📌 ' : ''}${t.t} · passo ${si + 1} de ${sts.length} · ${st.prep ? '🛠️ prep' : ptsTxt(stepPts(st))}`}; };
+  // 1. the pinned task (its next step, if it has steps)
   const pinned = open.find(t => t.pinned);
-  const fdn = finDay(today);
-  if (fdn && !pinned) { const st = finSt(), i = fdn.must.findIndex((t, j) => !st[fdn.id + ':m' + j]);
-    if (i >= 0) { const t = fdn.must[i], ar = FIN_AREA[t[0]] || ['', ''];
-      return {subj: ar[0] ? sid(ar[0]) : matchSubj(t[1]) || fallbackSubj(), title: t[1], why: `📅 ${fdn.title} · obrigatório ${i + 1} de ${fdn.must.length}${t[2] ? ' · ' + t[2] : ''}`, task: t[1], finKey: `${fdn.id}:m${i}`}; }
-    const bi = fdn.bonus.findIndex((t, j) => !st[fdn.id + ':b' + j]);
-    if (bi >= 0) { const t = fdn.bonus[bi], ar = FIN_AREA[t[0]] || ['', ''];
-      return {subj: ar[0] ? sid(ar[0]) : matchSubj(t[1]) || fallbackSubj(), title: t[1], why: `✨ Obrigatório feito, o dia contou! Bônus: se fizer, você é foda${t[2] ? ' · ' + t[2] : ''}`, task: t[1], finKey: `${fdn.id}:b${bi}`}; }
-    return {subj: fallbackSubj(), title: 'O dia contou 🐞', why: 'Obrigatório e bônus feitos. Descansa — amanhã o calendário te diz o próximo.', info:true}; }
-  if (pinned) return {subj: matchSubj(pinned.t) || fallbackSubj(), title: pinned.t, why: '📌 Sua tarefa fixada de hoje', task: pinned.t, taskI: pinned.i};
-  // 2. exam in next 7 days
-  const dls = deadlines(7);
-  const ex = dls.filter(e => e.exam);
-  if (ex.length) {
-    const e = ex.find(x => matchSubj(x.title)) || ex[0];
-    const id = matchSubj(e.title) || fallbackSubj();
-    return {subj:id, title:`Estudar ${subj(id).name}`, why:`${e.title} · ${countdown(e)}`};
-  }
-  // 3. due in next 2 days
-  const du = dls.filter(e => !e.exam && e.dd <= 2 && e.kind !== 'event');
-  if (du.length) {
-    const e = du[0], wd = parseYmd(today).getDay();
-    if (e.builtin && e.kind === 'quiz' && e.subj === 'bch' && (wd === 6 || wd === 0) && !ankiDay(today))
-      return {subj:sid('bch'), title:'BCH Anki primeiro', why:`Anki antes do ${e.title} (${countdown(e)}). Depois, o quiz.`};
-    return {subj: matchSubj(e.title) || fallbackSubj(), title: e.title, why: `Entrega ${countdown(e)}`, task: e.title, dlId: e.builtin ? e.id : undefined};
-  }
-  // 4. furthest behind weekly goal (priority subjects first)
-  const T = totals(), keys = weekKeys(today), wm = sumKeys(T, keys);
-  const elapsed = diffDays(keys[0], today) + 1;
-  const goals = subjects().filter(s => s.goal > 0).map((s, idx) => {
-    const g = s.goal*60, done = wm[s.id]||0;
-    return {s, idx, done, g, behind: g*elapsed/7 - done, left: g - done};
-  });
-  const pick = list => list.sort((a,b) => b.behind - a.behind || a.idx - b.idx)[0];
-  const cand = pick(goals.filter(x => x.s.prio && x.behind > 0)) || pick(goals.filter(x => x.behind > 0))
-            || pick(goals.filter(x => x.s.prio && x.left > 0)) || pick(goals.filter(x => x.left > 0));
-  if (cand) return {subj: cand.s.id, title: cand.s.name, why: `${fmtMin(cand.done)} de ${cand.s.goal}h esta semana — ${cand.s.id === 'phy' ? 'problemas, não leitura 💪' : 'mais um bloco e você avança 🌱'}`};
-  const p = prioIds()[0] || subjects()[0].id;
-  return {subj:p, title:'Revisão leve', why:'Metas da semana batidas! 🐞 Descansar também é parte do plano.'};
-}
-
-/* ==================== 🎯 plano de ataque: suggestions she can take or leave ==================== */
-function attackPlan(){
-  const k = dk(), out = [], have = new Set(tasksOf(k).map(t => t.t));
-  const add = (t, why, steps) => { if (!have.has(t) && !out.some(o => o.t === t)) out.push({t, why, steps: steps.map(([x, m, pr]) => ({t:x, min:m, prep:!!pr}))}); };
-  const fd = finDay(k);
-  if (fd) { const st = finSt(); /* during finals: the plan IS today's finals card, in its order */
-    const addF = (key, ...a) => { const n = out.length; add(...a); if (out.length > n) out[n].fin = key; };
-    fd.must.forEach((t, i) => { if (!st[fd.id + ':m' + i]) addF(fd.id + ':m' + i, t[1], `📅 obrigatório${FIN_AREA[t[0]] ? ' · ' + FIN_AREA[t[0]][1] : ''}${t[2] ? ' · ' + t[2] : ''}`, []); });
-    if (!out.length) fd.bonus.forEach((t, i) => { if (!st[fd.id + ':b' + i]) addF(fd.id + ':b' + i, t[1], `✨ bônus${t[2] ? ' · ' + t[2] : ''}`, []); });
-    return out; }
-  if (k === '2026-11-26') return out;
-  // 1. due in the next 2 days
-  for (const e of deadlines(2).filter(e => !e.exam && e.kind !== 'event')) {
-    if (/quiz/i.test(e.title)) add(e.title, `Entrega ${countdown(e)}`, [['Abrir o quiz e ver quantas questões são', 5], ['Anki rápido do conteúdo', 15], ['Fazer o quiz', 25]]);
-    else add(e.title, `Entrega ${countdown(e)}`, [['Abrir e ler as instruções', 5], ['Fazer a primeira parte', 25], ['Terminar e entregar', 25]]);
-  }
-  // 2. Biochem (Exam 4, no makeup) and Physics (ready by 1/12): physics first until 1/12, then biochem week
-  const bch = () => { if (k > '2026-12-07') return; const left = BCH_LECS.filter(x => x <= k && !S.cx.lec[x]), lec = left[0], dd = diffDays(k, '2026-12-07');
-    if (lec) add(`Biochem: aula ${fmtDM(lec)}`, `Exam 4 ${dd === 0 ? 'hoje' : `em ${dd} dias`} · ${left.length} aula${left.length === 1 ? '' : 's'} sem processar · sem makeup`,
-      [[`Assistir 1ª metade da aula ${fmtDM(lec)}`, 25], ['Assistir 2ª metade', 25], ['Anki dessa aula', 15], ['3 questões estilo prova', 15]]);
-    else add('Biochem: revisão pro Exam 4', `Exam 4 em ${dd} dias · aulas em dia 🐞`, [['Anki do dia', 15], ['5 questões do practice exam', 25], ['Revisar as que errou', 15]]); };
-  const phy = () => { if (k > '2026-12-10' || phyExamMode()) return;
-    const hw = PHY_HW.find(([id]) => !S.cx.phyL[id]), lec = PHY_LECS.find(x => x <= k && !S.cx.phyL[x]);
-    if (k >= '2026-12-02') { add('Physics: 30–45 min de problemas', 'Semana da Bioquímica — física leve', [['1 problema guiado', 15], ['1 problema sozinha', 20]]); return; }
-    if (lec) add(`Physics: ${PHY_LEC_TOPIC[lec]}`, `Física pronta até 1/12 · ${phyLeft()[0]} aulas faltando`, [[`Ler o resumo da aula ${fmtDM(lec)}`, 10], ['1 problema guiado', 15], ['1 problema sozinha', 20]]);
-    else if (hw) add(`Physics: ${hw[1]}`, `${hw[1]} · ${hw[2]}`, [['Abrir a HW e fazer a 1ª questão', 15], ['Mais 2 questões', 25], ['Terminar', 25]]); };
-  if (k <= '2026-12-01') { phy(); bch(); } else { bch(); phy(); }
-  // 3. whatever subject is behind its weekly goal
-  const T = totals(), keys = weekKeys(k), wm = sumKeys(T, keys), el = diffDays(keys[0], k) + 1, b = S.settings.block;
-  subjects().filter(x => x.goal > 0 && (wm[x.id] || 0) < x.goal * 60 * el / 7 && !out.some(o => matchSubj(o.t) === x.id)).forEach(x =>
-    add(`${x.name}: 1 bloco`, `${fmtMin(wm[x.id] || 0)} de ${x.goal}h esta semana`, [['Abrir o material e escolher 1 tópico', 5], [`${b - 5} min de foco`, b - 5]]));
-  // 4. the oldest thing in the box
-  const w = S.wait.filter(x => !x.on).sort((a, c) => (a.since || '').localeCompare(c.since || ''))[0];
-  if (w) add(w.t, `📦 esperando há ${waitAge(w)} dia${waitAge(w) === 1 ? '' : 's'}`, (w.steps || []).length ? w.steps.map(x => [x.t, x.min, x.prep]) : [['O menor primeiro passo possível', 10]]);
-  return out;
+  if (pinned) return stepOf(pinned) || {subj: matchSubj(pinned.t) || fallbackSubj(), title: pinned.t, why: '📌 Sua tarefa fixada de hoje', task: pinned.t, taskI: pinned.i};
+  // 2. the next step of my tasks (then a task without steps)
+  for (const t of open) { const a = stepOf(t); if (a) return a; }
+  const plain = open.find(t => !(t.steps || []).some(x => !x.done));
+  if (plain) return {subj: matchSubj(plain.t) || fallbackSubj(), title: plain.t, why: "✅ Today's 3", task: plain.t, taskI: plain.i};
+  // 3. EXAM / DUE from Google Calendar
+  const dls = deadlines(7), ex = dls.find(e => e.exam), du = dls.find(e => !e.exam && e.dd <= 2);
+  if (ex) { const id = matchSubj(ex.title) || fallbackSubj(); return {subj:id, title:`Estudar pra ${ex.title}`, why:`🗓️ ${ex.title} · ${countdown(ex)}`}; }
+  if (du) return {subj: matchSubj(du.title) || fallbackSubj(), title: du.title, why: `🗓️ Entrega ${countdown(du)}`, task: du.title};
+  // 4. the oldest thing in 📦 Esperando
+  const w = S.wait.filter(x => !x.on).sort((a, b) => (a.since || '').localeCompare(b.since || ''))[0];
+  if (w) return {subj: matchSubj(w.t) || fallbackSubj(), title: w.t, why: `📦 esperando há ${waitAge(w)} dia${waitAge(w) === 1 ? '' : 's'}`, task: w.t};
+  return {subj: fallbackSubj(), title: 'Escolhe suas 3 de hoje', why: "Nada fixado nem agendado. Adiciona uma tarefa em ✅ Today's 3 — ou descansa 🌿", info:true};
 }
 
 /* ==================== streaks + garden ==================== */
@@ -945,8 +754,7 @@ function tests(T){
   const pr = prioIds(), goal = S.settings.screenGoal;
   return {
     study: k => sumIds(T[k]||{}, pr) > 0,
-    screen: k => { const d = peek(k); return d.screen != null && d.screen < goal; },
-    anki: k => ankiDay(k)
+    screen: k => { const d = peek(k); return d.screen != null && d.screen < goal; }
   };
 }
 function gardenCounts(T){
@@ -1055,26 +863,37 @@ function vHome(){
   const [qt, qa] = QUOTES[dayOfYear() % QUOTES.length].split(' — ');
   let html = `<section class="hello"><h1>${greet}${st.name ? ', ' + esc(st.name) : ''} ${icon}</h1><p class="date">${date}</p>
     <div class="page"><p class="quote"><mark>"${esc(qt)}"</mark>${qa ? `<span class="qa">— ${esc(qa)}</span>` : ''}</p></div><p class="why">♡ lembra do porquê · ${esc(st.why)}</p></section>`;
-  ui.lastA = null;
+  html += `<div class="homegrid"><div class="col">` + cardNow();
   const pills = [];
   if (h >= 19 && !peek(today).reviewed) pills.push(`<button class="pill moon" data-a="nav" data-v="review">🌙 Review de 2 min</button>`);
+  const T = totals(), sk = streak(tests(T).study);
+  if (sk >= 2) pills.push(`<span class="pill">🐞 ${sk} dias seguidos estudando</span>`);
+  const pd = hasPrep() ? prepDone(today, T) : 0, pb = prepBudget(today).min;
+  if (pd > 0) pills.push(pd <= pb ? `<span class="pill">🛠️ prep ${fmtMin(pd)} de ${fmtMin(pb)}</span>`
+    : `<span class="pill" style="border-color:var(--red);color:var(--red)">🛠️ prep passou ${fmtMin(pd - pb)} · −${fmtMin(pd - pb)} do estudo</span>`);
   const nextAl = S.alarms.filter(a => !a.rung && a.kind === 'timer').sort((a, b) => a.end - b.end)[0];
   if (nextAl) pills.unshift(`<button class="pill moon" data-a="nav" data-v="timers">⏰ <span class="altime" data-al="${nextAl.id}">${fmtT(nextAl.end - Date.now())}</span></button>`);
-  if (S.timer || S.brk) pills.unshift(`<button class="pill moon" data-a="openFocus">▶ timer rodando · <span data-tick="${S.timer ? 'run' : 'brk'}"></span></button>`);
   if (pills.length) html += `<div class="pills">${pills.join('')}</div>`;
-
+  const tk = tasksOf(today), done = tk.filter(t => t.done).length, exL = peek(today).extra || [], dp = dayPts(today);
+  if (ui.open.tasks === undefined) ui.open.tasks = true;
+  html += fold('tasks', "✅ Today's 3", tk.length ? `${done}/${tk.length}${exL.length ? ` + ${exL.filter(t => t.done).length}/${exL.length}` : ''}${dp ? ` · ⭐ ${ptsTxt(dp)}` : ''}` : 'vazio', vTasks());
+  const wl = S.wait.length, wf = S.wait.filter(waitFlag).length;
+  if (wl) html += fold('wait', '📦 Esperando', `${wl}${wf ? ` · 🚩${wf}` : ''}`, vWait());
+  html += `</div><div class="col">`;
+  html += vDayPhotos(today);
+  const tev = todayEvents(), dls = deadlines(14);
+  html += fold('cal', '🗓️ Hoje no calendário', st.calUrl ? `${tev.length} evento${tev.length===1?'':'s'}` : 'conectar', vTimeline());
+  html += fold('dl', '⏳ Próximos prazos', dls.length ? `${dls.length}` : '—', vDeadlines(dls));
   const ph = photoOfDay();
   if (ph) html += `<button class="photo" data-a="gallery" aria-label="Abrir mood board"><img src="${ph.data}" alt=""><span class="cap">🖼️ foto do dia</span></button>`;
   else html += `<div class="pills"><button class="pill" data-a="settingsMood">🖼️ Adicionar fotos do mood board</button></div>`;
-
-  return html;
+  return html + `</div></div>`;
 }
-/* the folds above the finals calendar (home only) */
-function vHomeB(){
-  const st = S.settings, tev = todayEvents(), dls = deadlines(14);
-  return fold('cal', '🗓️ Hoje no calendário', st.calUrl ? `${tev.length} evento${tev.length===1?'':'s'}` : 'conectar', vTimeline())
-    + fold('dl', '⏳ Próximos prazos', dls.length ? `${dls.length}` : '—', vDeadlines(dls));
-  return html;
+/* 📷 plan of the day / ✅ what I did: one photo each, per day */
+function vDayPhotos(k){
+  const b = (kind, label) => { const d = dph(k, kind);
+    return `<button class="dph ${d ? 'has' : ''}" data-a="dayPh" data-v="${k}|${kind}" aria-label="${label}">${d ? `<img src="${d}" alt="">` : ''}<span>${label}</span></button>`; };
+  return `<div class="dphs">${b('plan', '📷 Plano do dia')}${b('done', '✅ O que eu fiz')}</div>`;
 }
 
 function cardNow(){
@@ -1088,7 +907,7 @@ function cardNow(){
   const st = S.settings, a = nextAction(), f = freeNow(), s = subj(a.subj);
   ui.lastA = a;
   if (a.info) { ui.card = null;
-    return `<button class="now" data-a="good">${mandalaSVG()}<span class="lbl">Agora</span><span class="big">${esc(a.title)}</span><span class="whyline">${esc(a.why)}</span><span class="cta">Você consegue 💛</span></button>`; }
+    return `<button class="now" data-a="good">${mandalaSVG()}<span class="lbl">Agora</span><span class="big">${esc(a.title)}</span><span class="whyline">${esc(a.why)}</span><span class="cta">＋ Adicionar tarefa</span></button>`; }
   let lbl = 'Faça isso agora', dur, plan;
   if (f.late) {
     plan = Math.min(25, st.block);
@@ -1106,7 +925,7 @@ function cardNow(){
   }
   if (a.stepMin) { plan = a.stepMin; dur = f.cur ? `Agora: ${esc(f.curTitle)} até ${clock(f.cur.e)}. Depois: ${plan} min.` : `${plan} min · um passo de cada vez`; }
   else if (a.cap && plan > a.cap) { plan = a.cap; dur = f.cur ? `Agora: ${esc(f.curTitle)} até ${clock(f.cur.e)}. Depois: ${plan} min leves.` : `${plan} min leves · livre até ${clock(f.to)}`; }
-  ui.card = {subj: a.subj, plan, task: a.task || '', taskI: a.finKey ? 'f:' + a.finKey : a.taskI};
+  ui.card = {subj: a.subj, plan, task: a.task || '', taskI: a.taskI};
   const title = a.task ? esc(a.title) : `${s.emoji} ${esc(a.title)}`;
   return `<button class="now" data-a="go">${mandalaSVG()}<span class="lbl">${lbl}</span><span class="big">${title}</span>
     <span class="whyline">${esc(a.why)}</span><span class="dur">⏱ ${dur}</span><span class="cta">▶ Começar · ${plan} min</span></button>`;
@@ -1142,11 +961,11 @@ function vTasks(){
       <span class="tx">${esc(x.t)}</span><button class="pt ${x.prep ? 'prep' : ''}" data-a="smin" data-v="${t.i}.${si}" aria-label="Mudar tempo">${x.prep ? '🛠️ prep' : `${x.min}′ · ${ptsTxt(stepPts(x))}`}</button>
       <button class="x" data-a="sdel" data-v="${t.i}.${si}" aria-label="Apagar passo">✕</button></div>`).join('')}</div>`;
     else if (!t.done) h += `<p class="hint">✏️ Escreve os <b>passos pequenos</b>. O primeiro tem que dar pra começar em 1 minuto.</p>`;
-    if (!t.done && (ui.stepFor === t.i || !sts.length)) h += `<div class="stepadd"><input id="stepIn-${t.i}" placeholder="${sts.length ? 'Próximo passo…' : 'ex: abrir os slides da aula 12'}" enterkeyhint="done" maxlength="80">
+    if (!t.done && (ui.stepFor === t.i || !sts.length)) h += `<div class="stepadd"><input id="stepIn-${t.i}" placeholder="${sts.length ? 'Próximo passo…' : 'ex: abrir o material e ler o resumo'}" enterkeyhint="done" maxlength="80">
       <select id="stepMin-${t.i}" aria-label="Minutos">${STEP_MINS.map(m => `<option value="${m}" ${m === 15 ? 'selected' : ''}>${m}′</option>`).join('')}</select><button class="btn" data-a="stepAdd" data-v="${t.i}" aria-label="Adicionar passo">＋</button></div>`;
     else if (!t.done) h += `<p class="hint" style="margin-top:0"><button class="link" data-a="stepFor" data-v="${t.i}">＋ passo</button></p>`;
     return h; }).join('');
-  if (!tk.length) html += `<p class="muted small">Nada ainda. Escolhe até 3 coisas — o 🎯 Plano de ataque lá em cima tem ideias.</p>`;
+  if (!tk.length) html += `<p class="muted small">Nada ainda. Escolhe até 3 coisas pra hoje.</p>`;
   if (tk.length < 3) html += `<div class="row" style="margin-top:6px"><input id="newTask" placeholder="Adicionar prioridade…" enterkeyhint="done" maxlength="80"><button class="btn" data-a="taskAdd" aria-label="Adicionar">＋</button></div>`;
   if (tk.length) html += `<p class="muted small" style="margin:8px 0 0">📌 = fixar. O próximo passo da tarefa fixada (ou da primeira com passos) vira o “Faça isso agora”. ⭐ 1 pt ≈ 15 min de foco · toque no tempo pra mudar.</p>`;
   /* extras: "Também quero fazer" opens only after the 3 priorities are done */
@@ -1159,27 +978,21 @@ function vTasks(){
       <button class="pin on" style="opacity:.6" data-a="xdel" data-v="${i}" aria-label="Apagar">✕</button></div>`).join('')
       + `<div class="row" style="margin-top:6px"><input id="newExtra" placeholder="Mais uma coisa…" enterkeyhint="done" maxlength="80"><button class="btn" data-a="extraAdd" aria-label="Adicionar">＋</button></div>`;
   }
+  html += vPlanTools();
   return html;
 }
 
-function vPlan(){
-  const k = dk(), tk = tasksOf(k), room = 3 - tk.length, pl = attackPlan(), pb = prepBudget(k), left = Math.max(0, pb.min - prepDone(k));
-  let html = `<p class="muted small" style="margin:0 0 4px">Minhas sugestões, em ordem de importância. Você escolhe — pode mudar tudo.</p>`;
-  if (!pl.length) html += `<p class="muted">${finDay(k) ? 'Obrigatório de hoje feito! 🐞 O dia contou.' : k === '2026-11-26' ? 'Hoje é folga 🦃 Nada de plano.' : 'Nada urgente agora 🌿 Escolhe o que fizer sentido.'}</p>`;
-  html += pl.slice(0, finMode() ? 8 : 4).map((p, i) => { const tot = p.steps.reduce((a, x) => a + (x.prep ? 0 : ptsOf(x.min)), 0), mins = p.steps.reduce((a, x) => a + x.min, 0);
-    return `<div class="plan"><h4>${i + 1}. ${esc(p.t)}</h4><p class="why">${esc(p.why)}${p.steps.length ? ` · ${fmtMin(mins)} · ⭐ ${ptsTxt(tot)}` : ''}</p>
-      ${p.steps.length ? '' : '<p class="muted small" style="margin:0 0 8px">Você escreve os passos pequenos depois de usar.</p>'}<ol>${p.steps.map(x => `<li>${esc(x.t)} <span class="muted small">(${x.min}′${x.prep ? ' · prep' : ` · ${ptsTxt(ptsOf(x.min))}`})</span></li>`).join('')}</ol>
-      ${room > 0 ? `<button class="btn ghost" style="min-height:44px" data-a="planUse" data-v="${i}">＋ Usar no Today's 3</button>` : ''}</div>`; }).join('');
-  if (room <= 0 && pl.length) html += `<p class="muted small">Today's 3 está cheio. Pra trocar, desmarca ou apaga uma.</p>`;
-  html += `<div class="row" style="margin-top:10px;flex-wrap:wrap"><button class="btn" data-a="planTimer">⏱ Planejar · ${Math.min(10, left) || 5} min</button>
+/* planning tools under Today's 3: a capped planning timer, the prep limit, pasting a plan */
+function vPlanTools(){
+  const k = dk(), pb = prepBudget(k), left = Math.max(0, pb.min - prepDone(k));
+  return `<div class="row" style="margin-top:14px;flex-wrap:wrap"><button class="btn ghost" data-a="planTimer">⏱ Planejar · ${Math.min(10, left) || 5} min</button>
     <span class="muted small" style="flex:1;min-width:160px">Conta como 🛠️ prep. Quando tocar: chega de planejar, começa.</span></div>
   <details class="help" style="margin-top:10px"><summary>🛠️ Limite de prep hoje: ${fmtMin(pb.min)}</summary>
     <p class="small" style="margin:6px 0">${pb.parts.map(([m, t]) => `${m} min ${esc(t)}`).join(' + ')}.</p>
-    <p class="small" style="margin:0">Prep = planejar, mandar aula pro Claude, fazer cards, reorganizar o calendário. Até o limite, tudo certo. <b>Passou, cada minuto a mais desconta do estudo do dia.</b> A base muda em ⚙️.</p></details>
-  <details class="help"><summary>📋 Colar um plano (do Claude, por ex.)</summary><p class="small" style="margin:6px 0">Uma tarefa por linha. Passos começam com “-”. Minutos no fim (opcional):</p>
-    <pre class="small" style="white-space:pre-wrap;margin:0 0 6px">Estudar Biochem\n- assistir aula 17/11 · 25\n- Anki da aula · 15</pre>
+    <p class="small" style="margin:0">Prep = planejar, organizar material, reorganizar o calendário. Até o limite, tudo certo. <b>Passou, cada minuto a mais desconta do estudo do dia.</b> A base muda em ⚙️.</p></details>
+  <details class="help"><summary>📋 Colar um plano</summary><p class="small" style="margin:6px 0">Uma tarefa por linha. Passos começam com “-”. Minutos no fim (opcional):</p>
+    <pre class="small" style="white-space:pre-wrap;margin:0 0 6px">Estudar capítulo 3\n- ler o resumo · 10\n- fazer 5 exercícios · 25</pre>
     <textarea id="planPaste" placeholder="Cola aqui…"></textarea><button class="btn ghost wide" data-a="planPaste">Importar</button></details>`;
-  return html;
 }
 function vWait(){
   const today = dk(), room = tasksOf(today).length < 3;
@@ -1243,23 +1056,17 @@ function vReview(){
     ${pts ? `<div class="small">⭐ ${ptsTxt(pts)} hoje</div>` : ''}
     ${pd ? `<div class="small" style="${ov ? 'color:var(--red)' : ''}">🛠️ Prep ${fmtMin(pd)} de ${fmtMin(pb)}${ov ? ` · passou ${fmtMin(ov)}, já descontado do estudo. Amanhã: planeja menos, começa antes 💛` : ' · dentro do limite ✓'}</div>` : ''}
     ${tk.length ? `<div class="small">✅ ${done} de ${tk.length} tarefa${tk.length===1?'':'s'} feita${tk.length===1?'':'s'}${done===tk.length ? ' — todas! 🐞' : ''}</div>` : ''}</div>`;
+  html += `<div class="card"><b>📷 Plano × ✅ O que eu fiz</b><p class="muted small" style="margin:4px 0 10px">Uma foto de cada, se quiser.</p>${vDayPhotos(k)}</div>`;
   const sv = d.screen != null ? `${Math.floor(d.screen/60)}:${pad(d.screen%60)}` : '';
   html += `<div class="card"><b>📱 Screen Time de hoje</b><p class="muted small" style="margin:4px 0 10px">Ajustes → Tempo de Uso → um número só.</p>
     <input data-in="screen" inputmode="decimal" placeholder="ex: 1:40 ou 1.40" value="${sv}"><p class="fb" id="scfb">${screenFb(d.screen)}</p></div>`;
   html += `<div class="card"><b>🏃‍♀️ Gym hoje?</b><div class="yn" style="margin-top:10px">
     <button class="chip yes ${d.gym===true||(o.gym||0)>0?'on':''}" data-a="gym" data-v="1">Sim 💪</button>
     <button class="chip ${d.gym===false?'on':''}" data-a="gym" data-v="0">Hoje não</button></div></div>`;
-  html += `<div class="card"><b>🃏 Anki hoje?</b><div class="yn" style="margin-top:10px">
-    <button class="chip yes ${ankiDay(k)?'on':''}" data-a="anki" data-v="1">Sim ✓</button>
-    <button class="chip ${d.anki===false?'on':''}" data-a="anki" data-v="0">Hoje não</button></div></div>`;
-  html += `<div class="card"><b>🧲 Physics hoje: fez problemas ou só leu?</b><div class="yn" style="margin-top:10px">
-    <button class="chip yes ${d.phy==='prob'?'on':''}" data-a="phy" data-v="prob">Fiz problemas 💪</button>
-    <button class="chip ${d.phy==='read'?'on':''}" data-a="phy" data-v="read">Só li 📖</button></div>
-    ${d.phy==='read' ? '<p class="fb soft">Tudo bem. Amanhã começa com 1 problema guiado + 1 sozinha, antes de ler. 💛</p>' : d.phy==='prob' ? '<p class="fb good">Isso! É assim que a física entra. 🌿</p>' : ''}</div>`;
   const tt = peek(tm).tasks;
   const sug = suggestions().filter(s => !tt.some(t => t.t === s)).slice(0, 4);
   html += `<div class="card"><b>✨ Amanhã: só 3 coisas</b><p class="muted small" style="margin:4px 0 6px">Escolhe pouco. 📌 fixa a primeira coisa da manhã.</p>
-    ${[0,1,2].map(i => `<div class="tm"><span class="n">${i+1}</span><input data-in="tm:${i}" maxlength="80" placeholder="${['ex: BCH — 1 lecture + Anki','ex: PHY problem set','(opcional)'][i]}" value="${esc((tt[i]||{}).t||'')}">
+    ${[0,1,2].map(i => `<div class="tm"><span class="n">${i+1}</span><input data-in="tm:${i}" maxlength="80" placeholder="${['ex: estudar capítulo 3','ex: lista de exercícios','(opcional)'][i]}" value="${esc((tt[i]||{}).t||'')}">
     <button class="pin ${(tt[i]||{}).pinned?'on':''}" data-a="tmpin" data-v="${i}" aria-label="Fixar">📌</button></div>`).join('')}
     ${sug.length ? `<div class="chips">${sug.map(s => `<button class="chip" data-a="sug" data-v="${esc(s)}">＋ ${esc(s)}</button>`).join('')}</div>` : ''}</div>`;
   html += `<button class="btn green wide" data-a="reviewDone">${d.reviewed ? 'Salvo ✓ Boa noite 🌙' : 'Pronto, boa noite 🌙'}</button>`;
@@ -1300,9 +1107,12 @@ function vWk(){
   const L = ['S','T','Q','Q','S','S','D'];
   html += `<h3>Estudo por dia</h3><div class="card"><div class="days">${keys.map((k,i) => `<div class="dcol"><span class="dv">${vals[i] ? fmtMin(vals[i]) : ''}</span>
     <div class="dbar ${vals[i]?'':'zero'}" style="height:${Math.max(2, vals[i]/mx*100)}%"></div><span class="dl2 ${k===today?'today':''}">${L[i]}</span></div>`).join('')}</div>
-    <div class="marks">${keys.map(k => { const v = peek(k).phy; return `<span class="${v==='read'?'rd':''}">${v==='prob'?'✓':v==='read'?'📖':'·'}</span>`; }).join('')}</div>
-    <p class="muted small" style="margin:6px 0 0">🧲 Physics: ✓ fez problemas · 📖 só leu${hasPrep() ? ' · barras já descontam o prep que passou do limite' : ''}</p></div>`;
-  const pm = keys.map(k => peek(k).phy), pRead = pm.filter(v => v === 'read').length;
+    ${hasPrep() ? '<p class="muted small" style="margin:6px 0 0">As barras já descontam o prep que passou do limite.</p>' : ''}</div>`;
+  /* 📷 plan × ✅ done, day by day */
+  const WD = ['seg','ter','qua','qui','sex','sáb','dom'];
+  html += `<h3>Plano × feito</h3><div class="wdays">${keys.map((k, i) => { const th = kind => { const d = dph(k, kind);
+      return `<button class="wth ${d ? '' : 'empty'}" data-a="dayPh" data-v="${k}|${kind}" aria-label="${kind === 'plan' ? 'Plano' : 'Feito'} ${fmtDM(k)}">${d ? `<img src="${d}" alt="">` : kind === 'plan' ? '📷' : '✅'}</button>`; };
+    return `<div class="wday ${k === today ? 'today' : ''}"><div class="wdh"><b>${WD[i]}</b> <span class="muted">${fmtDM(k)}</span></div><div class="wths">${th('plan')}${th('done')}</div></div>`; }).join('')}</div>`;
   const gym = keys.filter(k => gymDay(T, k)).length;
   const scr = keys.map(k => peek(k).screen).filter(v => v != null);
   const avg = scr.length ? Math.round(scr.reduce((a,b) => a+b, 0)/scr.length) : null;
@@ -1311,10 +1121,8 @@ function vWk(){
     <div class="tile"><div class="v">${gym} 💪</div><div class="k">dias de gym</div></div>
     ${hasPrep() ? `<div class="tile"><div class="v" style="color:${wOver ? 'var(--red)' : 'inherit'}">${fmtMin(wPrep)} 🛠️</div><div class="k">prep · limite ${fmtMin(wBud)} até hoje${wOver ? ` · −${fmtMin(wOver)}` : ''}</div></div>` : ''}
     <div class="tile"><div class="v" style="color:${avg==null?'inherit':avg<st.screenGoal?'var(--leaf)':'var(--saffron)'}">${avg==null?'—':fmtMin(avg)}</div><div class="k">média Screen Time</div></div>
-    <div class="tile"><div class="v">${streak(ts.study)} 🔥</div><div class="k">dias seguidos estudando Biochem/Physics</div></div>
-    <div class="tile"><div class="v">${streak(ts.screen)} 📵</div><div class="k">dias seguidos abaixo de ${fmtMin(st.screenGoal)}</div></div>
-    <div class="tile"><div class="v">${streak(ts.anki)} 🃏</div><div class="k">dias seguidos de Anki</div></div>
-    <div class="tile"><div class="v" style="color:${pRead?'var(--red)':'inherit'}">${pm.filter(v => v === 'prob').length}/${pm.filter(v => v).length} 🧲</div><div class="k">dias com problemas de física${pRead ? ` · ${pRead} só leitura` : ''}</div></div></div>`;
+    <div class="tile"><div class="v">${streak(ts.study)} 🔥</div><div class="k">dias seguidos estudando (matérias prioridade)</div></div>
+    <div class="tile"><div class="v">${streak(ts.screen)} 📵</div><div class="k">dias seguidos abaixo de ${fmtMin(st.screenGoal)}</div></div></div>`;
   return html;
 }
 function vSem(){
@@ -1393,7 +1201,7 @@ function vSettings(){
   <p class="muted small">${S.cal.at ? `Última sincronização: ${new Date(S.cal.at).toLocaleString('pt-BR')} · ${S.cal.events.length} eventos` : 'Ainda não conectado.'}${calWarn() ? ' · ⚠️ ' + esc(S.cal.err) : ''}</p>
   <details class="help"><summary>Como conectar (resumo)</summary><ol><li>Abre script.google.com → Novo projeto → cola o arquivo <b>Code.gs</b>.</li><li>Troca a senha em <code>SECRET</code>.</li>
   <li>Implantar → Nova implantação → App da Web · Executar como: <b>eu</b> · Quem tem acesso: <b>Qualquer pessoa</b>.</li><li>Copia o link /exec, adiciona <code>?key=SUA_SENHA</code> no fim e cola aqui.</li></ol>O passo a passo completo está no LEIA-ME.</details>
-  <p class="small">💡 Coloque <b>EXAM</b> ou <b>DUE</b> no título dos eventos (ex: “BCH EXAM 3”, “PHY HW DUE”). É assim que eu sei o que priorizar.</p>
+  <p class="small">💡 Coloque <b>EXAM</b> ou <b>DUE</b> no título dos eventos (ex: “EXAM 3”, “Relatório DUE”). É assim que eu sei o que priorizar.</p>
 
   <h3>⏱ Foco</h3>
   <div class="tiles" style="margin:0">
@@ -1406,7 +1214,7 @@ function vSettings(){
   <label class="row small" style="margin:6px 0;min-height:44px"><input type="checkbox" data-in="set:ring" style="width:22px;height:22px;min-height:0;accent-color:var(--leaf)" ${st.ring ? 'checked' : ''}> 🔔 Tocar alarme no fim do bloco e da pausa</label>
 
   <h3>📚 Matérias e metas</h3>
-  <p class="muted small" style="margin-top:-4px">Emoji · nome · meta semanal (h). Palavras‑chave ligam eventos do calendário à matéria (ex: BCH → Biochem). <b>Estudo</b> = conta como horas de estudo. <b>Prioridade</b> = sugerida primeiro.</p>
+  <p class="muted small" style="margin-top:-4px">Emoji · nome · meta semanal (h). Palavras‑chave ligam eventos do calendário à matéria (ex: CALC → Cálculo). <b>Estudo</b> = conta como horas de estudo. <b>Prioridade</b> = sugerida primeiro.</p>
   ${st.subjects.map((s,i) => `<div class="subrow"><div class="r1" style="grid-template-columns:58px 1fr 76px 48px"><input data-in="sub:${i}:emoji" value="${esc(s.emoji)}" aria-label="Emoji"><input data-in="sub:${i}:name" value="${esc(s.name)}" aria-label="Nome">
     <input data-in="sub:${i}:goal" inputmode="decimal" value="${s.goal||0}" aria-label="Meta em horas">
     <input type="color" data-in="sub:${i}:color" value="${esc(s.color||'#E8792B')}" aria-label="Cor" style="padding:4px;min-height:48px"></div>
@@ -1441,6 +1249,14 @@ function vGallery(){
     <div class="mood big">${PH.map(p => `<div class="ph"><img src="${p.data}" alt="" loading="lazy"></div>`).join('')}</div>
     <button class="btn ghost wide" data-a="addPhotos">＋ Adicionar mais</button><input type="file" id="photoFile" accept="image/*" multiple hidden></div>`;
 }
+function vDayPh(){
+  const {k, kind} = ui.dph || {}, d = k && dph(k, kind);
+  const t = `${kind === 'plan' ? '📷 Plano do dia' : '✅ O que eu fiz'} · ${k ? parseYmd(k).toLocaleDateString('pt-BR', {weekday:'short', day:'numeric', month:'short'}) : ''}`;
+  return `<div class="sheet-bg" data-a="close"></div><div class="sheet tall" role="dialog" aria-label="${esc(t)}"><div class="grab"></div>
+    <div class="row"><h3 style="margin:0">${esc(t)}</h3><button class="btn ghost" style="margin-left:auto;min-height:44px" data-a="close">Fechar</button></div>
+    ${d ? `<img class="dphbig" src="${d}" alt="">` : '<p class="muted">Sem foto.</p>'}
+    <div class="row" style="margin-top:12px;flex-wrap:wrap"><button class="btn" data-a="dayPhPick" data-v="${k}|${kind}">📷 Trocar foto</button><button class="btn ghost" style="color:var(--red)" data-a="dayPhDel">Apagar</button></div></div>`;
+}
 function vAdd(){
   const sel = ui.addSubj || S.lastSubj || subjects()[0].id;
   return `<div class="sheet-bg" data-a="close"></div><div class="sheet" role="dialog" aria-label="Adicionar minutos"><div class="grab"></div>
@@ -1458,12 +1274,10 @@ function render(){
   carryOver();
   const v = ui.view;
   $('#view').innerHTML = v === 'timers' ? vTimers() : v === 'review' ? vReview() : v === 'week' ? vWeek() : vHome();
-  $('#viewB').innerHTML = v === 'home' ? vHomeB() : '';
-  $('#finWrap').hidden = v !== 'home';
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
   $('#overlay').innerHTML = vFocus();
   updateRing();
-  $('#sheet').innerHTML = ui.sheet === 'settings' ? vSettings() : ui.sheet === 'add' ? vAdd() : ui.sheet === 'gallery' ? vGallery() : '';
+  $('#sheet').innerHTML = ui.sheet === 'settings' ? vSettings() : ui.sheet === 'add' ? vAdd() : ui.sheet === 'gallery' ? vGallery() : ui.sheet === 'dayph' ? vDayPh() : '';
   document.body.style.overflow = (ui.sheet || $('#overlay').innerHTML) ? 'hidden' : '';
   tick(true);
 }
@@ -1474,14 +1288,7 @@ function safeRender(){
   if (ui.sheet === 'settings') return;
   render();
 }
-function finTheme(){
-  const fr = $('#finWrap iframe'), d = fr && fr.contentDocument; if (!d || !d.documentElement) return;
-  const t = S.settings.theme, dark = t === 'dark' || (t !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
-  d.documentElement.dataset.cm = dark ? 'dark' : 'light'; $('#finWrap').style.background = dark ? '#1E140E' : '#FFFCF4';
-}
-try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', finTheme); } catch(e) {}
 function applyTheme(){
-  setTimeout(finTheme, 0);
   const t = S.settings.theme, r = document.documentElement;
   if (t === 'light' || t === 'dark') r.dataset.theme = t; else delete r.dataset.theme;
 }
@@ -1594,7 +1401,7 @@ function finishTimer(silent){
       celebrate(`🛠️ ${fmtMin(min)} de prep`, pd <= pb ? `Prep hoje: ${fmtMin(pd)} de ${fmtMin(pb)}. Agora, chega de planejar.` : `Prep passou ${fmtMin(pd - pb)} do limite — isso desconta do estudo. Bora fazer de verdade 💛`,
         `<button class="btn green wide" data-a="yayGo">▶ Agora: começar o 1º passo</button>`);
     } else if (min >= 1) {
-      const taskBtn = (t.task && t.taskI != null) ? `<button class="btn green wide" data-a="yayTask" data-v="${t.taskI}">✓ Marcar “${esc(t.task)}” como feit${String(t.taskI).includes('.') || String(t.taskI).startsWith('f:') ? 'o' : 'a'}</button>` : '';
+      const taskBtn = (t.task && t.taskI != null) ? `<button class="btn green wide" data-a="yayTask" data-v="${t.taskI}">✓ Marcar “${esc(t.task)}” como feit${String(t.taskI).includes('.') ? 'o' : 'a'}</button>` : '';
       celebrate(`Bom trabalho! ${fmtMin(min)} de ${esc(s.name)}`, sessionNote(), taskBtn);
     } else toast('Tudo bem — recomeçar também conta. 💛');
   }
@@ -1645,7 +1452,8 @@ function flyBug(x, y){
 /* ==================== backup ==================== */
 async function exportData(){
   S.lastBackup = Date.now(); save();
-  const txt = JSON.stringify({...S, photos: PH}), name = `comeco-backup-${dk()}.json`;
+  let dayPhotos = []; try { dayPhotos = (await IDB.dall()) || []; } catch(e) {}
+  const txt = JSON.stringify({...S, photos: PH, dayPhotos}), name = `comeco-backup-${dk()}.json`;
   try {
     const file = new File([txt], name, {type:'application/json'});
     if (navigator.canShare && navigator.canShare({files:[file]})) { await navigator.share({files:[file], title:'Começo backup'}); toast('Backup pronto ✓'); return; }
@@ -1665,9 +1473,10 @@ function importData(file){
       if (o && Array.isArray(o.photos) && !o.settings && !Array.isArray(o.sessions)) { mergePhotos(o.photos); return; }
       if (!o || !o.settings || !Array.isArray(o.sessions)) throw new Error('bad');
       if (!confirm('Substituir os dados atuais por este backup?')) return;
-      const photos = Array.isArray(o.photos) ? o.photos : null; delete o.photos;
+      const photos = Array.isArray(o.photos) ? o.photos : null, dps = Array.isArray(o.dayPhotos) ? o.dayPhotos : null; delete o.photos; delete o.dayPhotos;
       S = normalize(o); save(); applyTheme(); ui.sheet = null;
       if (photos) { (async () => { try { await IDB.clear(); for (const p of photos) if (p && p.id && p.data) await IDB.put(p); } catch(e) {} await loadPhotos(); render(); })(); }
+      if (dps) { (async () => { try { await IDB.dclear(); for (const p of dps) if (p && p.id && p.data) await IDB.dput(p); } catch(e) {} for (const k in DPH) delete DPH[k]; render(); })(); }
       render(); toast('Backup restaurado ✓');
     } catch(e) { toast('Esse arquivo não parece um backup do Começo'); }
   };
@@ -1706,27 +1515,11 @@ const A = {
   nav: v => { ui.view = v; ui.sheet = null; render(); window.scrollTo(0, 0); },
   fold: v => { ui.open[v] = !ui.open[v]; render(); },
   go: () => { const c = ui.card; if (c) startTimer(c.subj, c.plan, c.task, c.taskI); },
-  good: () => toast('Respira. Você se preparou pra isso. Boa prova! 🍀'),
-  cl: (v, el) => { const k = dk(), d = day(k); d.cl = d.cl || {}; const on = !clDone(k, v); d.cl[v] = on;
-    if (v === 'anki') d.anki = on ? true : null;
-    const dl = v.startsWith('q-') ? v.slice(2) : v === 'pe4' ? 'bch-pe4' : null;
-    if (dl) { if (on) S.cx.done[dl] = true; else delete S.cx.done[dl]; }
-    if (on) { const r = el.getBoundingClientRect(); flyBug(r.left + 3, r.top); }
-    save(); render(); },
-  lec: v => { if (S.cx.lec[v]) delete S.cx.lec[v]; else S.cx.lec[v] = true; save(); render();
-    if (S.cx.lec[v]) toast(`Aula processada 🧬 · faltam ${BCH_LECS.filter(x => !S.cx.lec[x]).length}`); },
-  phyT: v => { if (S.cx.phyT[v]) delete S.cx.phyT[v]; else S.cx.phyT[v] = true; save(); render();
-    if (S.cx.phyT[v]) toast(`Dominado! 🧲 ${PHY_TOPICS.filter(([id]) => S.cx.phyT[id]).length}/6`); },
-  phyL: v => { if (S.cx.phyL[v]) delete S.cx.phyL[v]; else S.cx.phyL[v] = true; save(); render();
-    if (S.cx.phyL[v]) toast(v.startsWith('hw') ? `${v.toUpperCase()} feita 🧲 · faltam ${phyLeft()[1]} HW` : `Aula processada 🧲 · faltam ${phyLeft()[0]}`); },
+  good: () => { ui.open.tasks = true; render(); const n = $('#newTask'); if (n) { n.scrollIntoView({block:'center'}); n.focus(); } },
   alarm: n => { addAlarm(+n); render(); toast(`⏰ Timer de ${n} min — toca às ${clock(Date.now() + n*6e4)}`); },
   alarmCustom: () => { const n = parseInt(($('#alarmMin') || {}).value, 10); if (!(n > 0 && n <= 600)) { toast('Digita os minutos 🙂'); return; } A.alarm(n); },
   alarmX: v => { removeAlarm(v); render(); },
   stopRing: () => { S.alarms.filter(a => a.rung).forEach(a => removeAlarm(a.id)); updateRing(); render(); },
-  dlDone: v => { S.cx.done[v] = true; save(); render(); toast('Feito! 🐞'); },
-  noteX: v => { const d = day(dk()); d.dis = d.dis || {}; d.dis[v] = true; save(); render(); },
-  anki: v => { const d = day(dk()); d.anki = v === '1'; d.cl = d.cl || {}; d.cl.anki = d.anki; save(); render(); if (d.anki) toast('Anki feito 🃏'); },
-  phy: v => { const d = day(dk()); d.phy = d.phy === v ? null : v; save(); render(); },
   start: id => { if (S.timer && S.timer.subj === id) { ui.focusMin = false; finishTimer(false); render(); }
     else if (id === 'prep') { const left = prepBudget(dk()).min - prepDone(dk()); startTimer(id, left >= 5 ? left : 5); if (left < 5) toast('🛠️ O prep de hoje já acabou — o que passar desconta do estudo'); }
     else startTimer(id, S.settings.block); },
@@ -1737,7 +1530,7 @@ const A = {
       S.brk = {until: Date.now() + S.settings.brk*6e4, subj: id}; if (S.settings.ring) S.brk.alarmId = addAlarm(S.settings.brk, 'Fim da pausa ☕', 'break'); save(); render(); toast('Bloco salvo ✓ Agora, pausa.'); } },
   brkBack: () => { const id = S.brk ? S.brk.subj : S.lastSubj; if (S.brk && S.brk.alarmId) removeAlarm(S.brk.alarmId); S.brk = null; startTimer(id, S.settings.block); },
   brkEnd: () => { if (S.brk && S.brk.alarmId) removeAlarm(S.brk.alarmId); S.brk = null; save(); render(); celebrate('Bom trabalho! 🐞', sessionNote()); },
-  tcheck: (i, el) => { const d = day(dk()), t = d.tasks[+i]; if (!t) return; t.done = !t.done; if (t.fin) finSet(t.fin, t.done); if (t.done) { t.pinned = false; const r = el.getBoundingClientRect(); flyBug(r.left + 3, r.top);
+  tcheck: (i, el) => { const d = day(dk()), t = d.tasks[+i]; if (!t) return; t.done = !t.done; if (t.done) { t.pinned = false; const r = el.getBoundingClientRect(); flyBug(r.left + 3, r.top);
     const tk = tasksOf(dk()); toast(tk.length >= 3 && tk.every(x => x.done) ? '3 prioridades feitas! ✨ “Também quero fazer” liberado' : 'Feito! 🐞'); } save(); render(); },
   tpin: i => { const d = day(dk()); d.tasks.forEach((t, j) => t.pinned = j === +i ? !t.pinned : false); save(); render(); },
   taskAdd: () => { const inp = $('#newTask'); const v = (inp && inp.value || '').trim(); if (!v) { inp && inp.focus(); return; }
@@ -1774,17 +1567,22 @@ const A = {
   export: () => exportData(),
   import: () => { const f = $('#importFile'); f.value = ''; f.click(); },
   wipe: () => { if (!confirm('Apagar TODOS os dados deste app? Isso não tem volta.')) return; if (!confirm('Tem certeza mesmo? Fez backup?')) return;
-    try { localStorage.removeItem(KEY); } catch(e) {} try { IDB.clear(); } catch(e) {} PH = []; S = defaults(); ui.sheet = null; applyTheme(); render(); toast('Tudo zerado. Novo começo 🌱'); },
+    try { localStorage.removeItem(KEY); } catch(e) {} try { IDB.clear(); IDB.dclear(); } catch(e) {} for (const k in DPH) delete DPH[k]; PH = []; S = defaults(); ui.sheet = null; applyTheme(); render(); toast('Tudo zerado. Novo começo 🌱'); },
   newSem: () => newSemester(),
   gallery: () => { ui.sheet = 'gallery'; render(); },
   settingsMood: () => { ui.sheet = 'settings'; render(); const h = $('#moodH'); if (h) h.scrollIntoView(); },
   addPhotos: () => { const f = $('#photoFile'); f.value = ''; f.click(); },
   delPhoto: async id => { if (!confirm('Remover esta foto do mood board?')) return; try { await IDB.del(id); } catch(e) {} PH = PH.filter(p => p.id !== id); render(); },
   yayClose: () => { $('#yay').classList.remove('show'); },
-  yayTask: i => { $('#yay').classList.remove('show'); if (String(i).startsWith('f:')) { finSet(String(i).slice(2), true); render(); toast('Feito! 🐞'); return; }
+  /* 📷 / ✅ day photos */
+  dayPh: v => { const [k, kind] = v.split('|'); if (dph(k, kind)) { ui.dph = {k, kind}; ui.sheet = 'dayph'; render(); } else A.dayPhPick(v); },
+  dayPhPick: v => { const [k, kind] = v.split('|'); ui.dphPick = {k, kind}; const f = $('#dayFile'); f.value = ''; f.click(); },
+  dayPhDel: () => { const {k, kind} = ui.dph || {}; if (!k || !confirm('Apagar esta foto?')) return; const id = k + ':' + kind;
+    IDB.ddel(id).catch(() => {}); DPH[id] = null; ui.sheet = null; render(); toast('Foto apagada'); },
+  yayTask: i => { $('#yay').classList.remove('show');
     const [ti, si] = String(i).split('.');
     if (si != null) { stepDone(+ti, +si, true); return; }
-    const d = day(dk()), t = d.tasks[+ti]; if (t) { t.done = true; t.pinned = false; if (t.fin) finSet(t.fin, true); save(); } render(); toast('Tarefa feita! 🐞'); },
+    const d = day(dk()), t = d.tasks[+ti]; if (t) { t.done = true; t.pinned = false; save(); } render(); toast('Tarefa feita! 🐞'); },
   yayGo: () => { $('#yay').classList.remove('show'); ui.view = 'home'; render(); if (ui.card) A.go(); },
   /* steps */
   scheck: (v, el) => { const [ti, si] = v.split('.').map(Number), t = day(dk()).tasks[ti], st = t && (t.steps || [])[si]; if (!st) return;
@@ -1802,12 +1600,6 @@ const A = {
     t.steps.push({t:val, min:m, done:false, prep:isPrepTxt(val)}); ui.stepFor = i; save(); render();
     setTimeout(() => { const n = $('#stepIn-' + i); n && n.focus(); }, 0); },
   /* plano de ataque */
-  planUse: v => { const p = attackPlan()[+v]; if (!p) return; const d = day(dk()); d.tasks = d.tasks.filter(t => (t.t || '').trim());
-    if (d.tasks.length >= 3) { toast('Só 3 por dia — menos é mais 💛'); return; }
-    const w = S.wait.find(x => x.t === p.t);
-    d.tasks.push({t:p.t, done:false, pinned:false, steps:clone(p.steps), ...(w ? {from:w.since, since:w.since} : {}), ...(p.fin ? {fin:p.fin} : {})});
-    if (w) S.wait = S.wait.filter(x => x !== w);
-    ui.open.tasks = true; save(); render(); toast(`＋ ${p.t}`); },
   planTimer: () => { if (!hasPrep()) { toast('Adiciona “Prep” em ⚙️ Matérias pra contar o tempo de planejar'); return; }
     const left = prepBudget(dk()).min - prepDone(dk()); startTimer('prep', Math.min(10, left) > 0 ? Math.min(10, left) : 5, 'Planejar o dia'); ui.focusMin = true; ui.open.plan = true; ui.open.tasks = true; render();
     toast('⏱ Planejando… quando tocar, chega 💛'); },
@@ -1831,7 +1623,7 @@ const A = {
 function stepDone(ti, si, on){
   const t = day(dk()).tasks[ti], st = t && (t.steps || [])[si]; if (!st) return;
   st.done = on;
-  if (on && t.steps.every(x => x.done) && !t.done) { t.done = true; t.pinned = false; if (t.fin) finSet(t.fin, true); save(); render();
+  if (on && t.steps.every(x => x.done) && !t.done) { t.done = true; t.pinned = false; save(); render();
     const tk = tasksOf(dk()); toast(tk.length >= 3 && tk.every(x => x.done) ? '3 prioridades feitas! ✨' : `“${t.t}” feita! 🐞 +${ptsTxt(taskPts(t).all)}`); return; }
   save(); render(); if (on) toast(st.prep ? 'Prep feito 🛠️' : `+${ptsTxt(stepPts(st))} ⭐`);
 }
@@ -1878,6 +1670,7 @@ document.addEventListener('change', e => {
   onInput(e);
   if (e.target.id === 'importFile' && e.target.files && e.target.files[0]) importData(e.target.files[0]);
   if (e.target.id === 'photoFile' && e.target.files && e.target.files.length) addPhotos([...e.target.files]);
+  if (e.target.id === 'dayFile' && e.target.files && e.target.files[0] && ui.dphPick) { const {k, kind} = ui.dphPick; ui.sheet = null; setDayPhoto(k, kind, e.target.files[0]); }
 });
 document.addEventListener('keydown', e => {
   if (e.key === 'Enter' && e.target.id === 'newTask') { e.preventDefault(); A.taskAdd(); }
@@ -1901,48 +1694,6 @@ document.addEventListener('pointerdown', () => { if (!AC && S.alarms.length) { u
 S.alarms = S.alarms.filter(a => !(a.rung && Date.now() - a.rung > 30*6e4) && !(!a.rung && Date.now() - a.end > 30*6e4));
 fetchCal(false);
 loadPhotos().then(() => { if (PH.length) safeRender(); });
-/* 📅 the finals calendar, exactly as made: finals.html in a frame that grows to its full height */
-(function mountFinals(){
-  const wrap = $('#finWrap'), fr = document.createElement('iframe');
-  fr.src = 'finals.html'; fr.title = 'Calendário de Finals'; fr.setAttribute('scrolling', 'no');
-  const fit = () => { try { const d = fr.contentDocument; if (d && d.body) fr.style.height = Math.ceil(d.documentElement.scrollHeight) + 'px'; } catch(e) {} };
-  const y0 = window.scrollY;
-  fr.addEventListener('load', () => {
-    window.scrollTo(0, y0);                    // the calendar centers today's day on load; don't let that move this page
-    const d = fr.contentDocument; if (!d) return;
-    /* light version of the calendar (only colors; dark stays exactly as made) */
-    const css = d.createElement('style');
-    css.textContent = `/* the app's palette, light and dark; the calendar's own content stays as made */
-      :root[data-cm="light"]{color-scheme:light;--bg:#FFFCF4;--card:#F5ECDA;--card2:#ECE2CD;--line:#E2D5BC;--ink:#2F1E1B;--mut:#6B5547;
-        --b:#C2255C;--p:#1971C2;--c:#D9480F;--w:#7048E8;--o:#6B7280}
-      :root[data-cm="dark"]{color-scheme:dark;--bg:#1E140E;--card:#2A1C13;--card2:#38281C;--line:#38281C;--ink:#F6E8D3;--mut:#C4AA8E}
-      .d.ex,.d.ex b{color:var(--bg)!important}
-      .tasks input:checked::after{border-color:var(--bg)!important}
-      .rule{display:none!important}
-      .day[hidden]{display:none!important}
-      .d.sel:not(.today){outline:2px solid var(--mut);outline-offset:2px}`;
-    d.head.appendChild(css); finTheme();
-    /* only the chosen day's card shows (today at first), closed; "abrir" opens it; tapping another day swaps the card; tapping the same day again hides it */
-    const days = [...d.querySelectorAll('.day')], strip = d.getElementById('strip');
-    const show = i => {
-      days.forEach((x, j) => { x.hidden = j !== i; x.classList.remove('open'); const h = x.querySelector('.hd'); if (h) h.setAttribute('aria-expanded', 'false'); });
-      ui.finSel = i; if (strip) [...strip.children].forEach((x, j) => x.classList.toggle('sel', j === i));
-      requestAnimationFrame(fit);
-    };
-    d.addEventListener('click', e => {
-      const b = e.target.closest('.d'); if (!b) return;
-      e.stopPropagation();                     // replaces the calendar's own strip tap
-      const i = +b.dataset.i; show(i === ui.finSel ? -1 : i);   // tap again on the same day → hides its card
-    }, true);
-    /* the calendar redraws the strip when a box is ticked: keep the chosen day marked */
-    if (strip) new MutationObserver(() => [...strip.children].forEach((x, j) => x.classList.toggle('sel', j === ui.finSel))).observe(strip, {childList: true});
-    const t = strip && strip.querySelector('.d.today');
-    show(ui.finSel != null ? ui.finSel : t ? +t.dataset.i : 0);
-    fit(); try { new ResizeObserver(fit).observe(d.body); } catch(e) {}
-    setTimeout(fit, 300);
-  });
-  wrap.appendChild(fr);
-})();
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 }
