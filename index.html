@@ -472,7 +472,7 @@ const dayOfYear = () => { const n = new Date(); return Math.floor((n - new Date(
 function defaults(){
   return { v:1,
     settings:{ name:'', ring:true, why:'Escreve aqui o seu porquê (em ⚙️).', calUrl:'', block:50, brk:10, screenGoal:120,
-      dayStart:'07:00', dayEnd:'22:00', theme:'auto', prepBase:10, dayPhotos:true, showCal:false, semName:'Semestre', semStart:dk(), semEnd:addDays(dk(), 120),
+      dayStart:'07:00', dayEnd:'22:00', theme:'auto', prepBase:10, dayPhotos:true, showCal:true, semName:'Semestre', semStart:dk(), semEnd:addDays(dk(), 120),
       subjects: clone(DEFAULT_SUBJECTS) },
     sessions:[], days:{}, timer:null, brk:null, alarms:[], cal:{at:0, events:[], err:''}, archive:[], lastSubj:'study', lastBackup:0, dls:[], prepAdded:true, prepV2:true };
 }
@@ -498,6 +498,7 @@ function normalize(s){
   if (!Array.isArray(s.archive)) s.archive = [];
   if (!Array.isArray(s.alarms)) s.alarms = [];
   if (!Array.isArray(s.dls)) s.dls = [];
+  if (!s.calOn) { s.settings.showCal = true; s.calOn = true; }   // 'Hoje no calendário' back on, once (it had shipped off)
   if (!s.prepV2) { if (s.settings.prepBase === 15) s.settings.prepBase = 10; s.prepV2 = true; }
   if (s.settings.ring === undefined) s.settings.ring = true;
   s.settings.subjects.forEach((x, i) => { if (!x.color) x.color = PALETTE[i % PALETTE.length]; else if (OLD_COLORS[x.color]) x.color = OLD_COLORS[x.color]; });
@@ -683,11 +684,11 @@ function nextAction(){
   // 2. the next step of my tasks (then a task without steps)
   for (const t of open) { const a = stepOf(t); if (a) return a; }
   const plain = open.find(t => !(t.steps || []).some(x => !x.done));
-  if (plain) return {subj: matchSubj(plain.t) || fallbackSubj(), title: plain.t, why: "✅ Today's 3", task: plain.t, taskI: plain.i};
+  if (plain) return {subj: matchSubj(plain.t) || fallbackSubj(), title: plain.t, why: "✅ Hoje", task: plain.t, taskI: plain.i};
   // 3. a prazo of mine due in 2 days or less (or late)
   const due = openDls().find(x => diffDays(today, x.k) <= 2);
   if (due) return {subj: matchSubj(due.t) || fallbackSubj(), title: due.t, why: `⏳ ${dlWhen(due)}`, task: due.t};
-  return {subj: fallbackSubj(), title: 'Escolhe suas 3 de hoje', why: "Nada fixado nem com prazo perto. Adiciona uma tarefa em ✅ Today's 3 — ou descansa 🌿", info:true};
+  return {subj: fallbackSubj(), title: 'O que entra hoje?', why: "Nada fixado nem com prazo perto. Adiciona uma tarefa em ✅ Hoje — ou descansa 🌿", info:true};
 }
 
 /* ==================== streaks + garden ==================== */
@@ -819,7 +820,7 @@ function vHome(){
   if (pills.length) html += `<div class="pills">${pills.join('')}</div>`;
   const tk = tasksOf(today), done = tk.filter(t => t.done).length, exL = peek(today).extra || [], dp = dayPts(today);
   if (ui.open.tasks === undefined) ui.open.tasks = true;
-  html += fold('tasks', "✅ Today's 3", tk.length ? `${done}/${tk.length}${exL.length ? ` + ${exL.filter(t => t.done).length}/${exL.length}` : ''}${dp ? ` · ⭐ ${ptsTxt(dp)}` : ''}` : 'vazio', vTasks());
+  html += fold('tasks', "✅ Hoje", tk.length ? `${done}/${tk.length}${exL.length ? ` + ${exL.filter(t => t.done).length}/${exL.length}` : ''}${dp ? ` · ⭐ ${ptsTxt(dp)}` : ''}` : 'vazio', vTasks());
   html += `</div><div class="col">`;
   if (S.settings.dayPhotos) html += vDayPhotos(today);
   const od = openDls(), soon = od.filter(x => diffDays(today, x.k) <= 2).length;
@@ -908,24 +909,19 @@ function vTasks(){
       <select id="stepMin-${t.i}" aria-label="Minutos">${STEP_MINS.map(m => `<option value="${m}" ${m === 15 ? 'selected' : ''}>${m}′</option>`).join('')}</select><button class="btn" data-a="stepAdd" data-v="${t.i}" aria-label="Adicionar passo">＋</button></div>`;
     else if (!t.done) h += `<p class="hint" style="margin-top:0"><button class="link" data-a="stepFor" data-v="${t.i}">＋ passo</button></p>`;
     return h; }).join('');
-  if (!tk.length) html += `<p class="muted small">Nada ainda. Escolhe até 3 coisas pra hoje.</p>`;
-  if (tk.length < 3) html += `<div class="row" style="margin-top:6px"><input id="newTask" placeholder="Adicionar prioridade…" enterkeyhint="done" maxlength="80"><button class="btn" data-a="taskAdd" aria-label="Adicionar">＋</button></div>`;
+  if (!tk.length) html += `<p class="muted small">Nada ainda. O que entra hoje?</p>`;
+  html += `<div class="row" style="margin-top:6px"><input id="newTask" placeholder="Adicionar prioridade…" enterkeyhint="done" maxlength="80"><button class="btn" data-a="taskAdd" aria-label="Adicionar">＋</button></div>`;
   if (tk.length) html += `<p class="muted small" style="margin:8px 0 0">📌 = fixar. O próximo passo da tarefa fixada (ou da primeira com passos) vira o “Faça isso agora”. ⭐ 1 pt ≈ 15 min de foco · toque no tempo pra mudar.</p>`;
-  /* extras: "Também quero fazer" opens only after the 3 priorities are done */
-  const ex = peek(k).extra || [], unlocked = (tk.length >= 3 || ex.length > 0) && tk.every(t => t.done);
-  if ((tk.length >= 3 || ex.length) && !unlocked) {
-    html += `<p class="muted small" style="margin:12px 0 0">🔒 <b>Também quero fazer</b> abre quando as 3 prioridades estiverem feitas${ex.length ? ` · ${ex.length} esperando` : ''}.</p>`;
-  } else if (unlocked) {
-    html += `<p class="small" style="margin:14px 0 2px"><b>✨ Também quero fazer</b></p>` + ex.map((t, i) => `<div class="task ${t.done ? 'done' : ''}">
+  /* old "Também quero fazer" items (from when there was a limit of 3) still show, without a lock */
+  const ex = peek(k).extra || [];
+  if (ex.length) html += `<p class="small" style="margin:14px 0 2px"><b>✨ Também quero fazer</b></p>` + ex.map((t, i) => `<div class="task ${t.done ? 'done' : ''}">
       <button class="check" data-a="xcheck" data-v="${i}" aria-label="Feito">${t.done ? '✓' : ''}</button><span class="tx">${esc(t.t)}${fromTag(t.from)}</span>
-      <button class="pin on" style="opacity:.6" data-a="xdel" data-v="${i}" aria-label="Apagar">✕</button></div>`).join('')
-      + `<div class="row" style="margin-top:6px"><input id="newExtra" placeholder="Mais uma coisa…" enterkeyhint="done" maxlength="80"><button class="btn" data-a="extraAdd" aria-label="Adicionar">＋</button></div>`;
-  }
+      <button class="pin on" style="opacity:.6" data-a="xdel" data-v="${i}" aria-label="Apagar">✕</button></div>`).join('');
   html += vPlanTools();
   return html;
 }
 
-/* planning tools under Today's 3: a capped planning timer, the prep limit, pasting a plan */
+/* planning tools under ✅ Hoje: a capped planning timer, the prep limit, pasting a plan */
 function vPlanTools(){
   const k = dk(), pb = prepBudget(k), left = Math.max(0, pb.min - prepDone(k));
   return `<div class="row" style="margin-top:14px;flex-wrap:wrap"><button class="btn ghost" data-a="planTimer">⏱ Planejar · ${Math.min(10, left) || 5} min</button>
@@ -1007,7 +1003,7 @@ function vReview(){
     <button class="chip ${d.gym===false?'on':''}" data-a="gym" data-v="0">Hoje não</button></div></div>`;
   const tt = peek(tm).tasks;
   const sug = suggestions().filter(s => !tt.some(t => t.t === s)).slice(0, 4);
-  html += `<div class="card"><b>✨ Amanhã: só 3 coisas</b><p class="muted small" style="margin:4px 0 6px">Escolhe pouco. 📌 fixa a primeira coisa da manhã.</p>
+  html += `<div class="card"><b>✨ Amanhã</b><p class="muted small" style="margin:4px 0 6px">Escolhe pouco. 📌 fixa a primeira coisa da manhã.</p>
     ${[0,1,2].map(i => `<div class="tm"><span class="n">${i+1}</span><input data-in="tm:${i}" maxlength="80" placeholder="${['ex: estudar capítulo 3','ex: lista de exercícios','(opcional)'][i]}" value="${esc((tt[i]||{}).t||'')}">
     <button class="pin ${(tt[i]||{}).pinned?'on':''}" data-a="tmpin" data-v="${i}" aria-label="Fixar">📌</button></div>`).join('')}
     ${sug.length ? `<div class="chips">${sug.map(s => `<button class="chip" data-a="sug" data-v="${esc(s)}">＋ ${esc(s)}</button>`).join('')}</div>` : ''}</div>`;
@@ -1486,10 +1482,10 @@ const A = {
   brkBack: () => { const id = S.brk ? S.brk.subj : S.lastSubj; if (S.brk && S.brk.alarmId) removeAlarm(S.brk.alarmId); S.brk = null; startTimer(id, S.settings.block); },
   brkEnd: () => { if (S.brk && S.brk.alarmId) removeAlarm(S.brk.alarmId); S.brk = null; save(); render(); celebrate('Bom trabalho! 🐞', sessionNote()); },
   tcheck: (i, el) => { const d = day(dk()), t = d.tasks[+i]; if (!t) return; t.done = !t.done; if (t.done) { t.pinned = false; const r = el.getBoundingClientRect(); flyBug(r.left + 3, r.top);
-    const tk = tasksOf(dk()); toast(tk.length >= 3 && tk.every(x => x.done) ? '3 prioridades feitas! ✨ “Também quero fazer” liberado' : 'Feito! 🐞'); } save(); render(); },
+    const tk = tasksOf(dk()); toast(tk.length > 1 && tk.every(x => x.done) ? 'Tudo de hoje feito! ✨' : 'Feito! 🐞'); } save(); render(); },
   tpin: i => { const d = day(dk()); d.tasks.forEach((t, j) => t.pinned = j === +i ? !t.pinned : false); save(); render(); },
   taskAdd: () => { const inp = $('#newTask'); const v = (inp && inp.value || '').trim(); if (!v) { inp && inp.focus(); return; }
-    const d = day(dk()); d.tasks = d.tasks.filter(t => (t.t||'').trim()); if (d.tasks.length >= 3) { toast('Só 3 por dia — menos é mais 💛'); return; }
+    const d = day(dk()); d.tasks = d.tasks.filter(t => (t.t||'').trim());
     d.tasks.push({t:v, done:false, pinned:false, steps:[]}); ui.stepFor = d.tasks.length - 1; save(); ui.open.tasks = true; render();
     setTimeout(() => { const n = $('#stepIn-' + (d.tasks.length - 1)); n && n.focus(); }, 0); },
   extraAdd: () => { const inp = $('#newExtra'); const v = (inp && inp.value || '').trim(); if (!v) { inp && inp.focus(); return; }
@@ -1571,14 +1567,14 @@ const A = {
       if (m && items.length) { const mm = m[2] ? Math.min(120, Math.max(5, +m[2])) : guessMin(m[1]); items[items.length - 1].steps.push({t:m[1].slice(0, 80), min:mm, done:false, prep:isPrepTxt(m[1])}); }
       else items.push({t:line.replace(/^\d+[.)]\s*|^#+\s*/, '').slice(0, 80), steps:[]}); }
     const d = day(dk()); d.tasks = d.tasks.filter(t => (t.t || '').trim()); let a = 0, b = 0;
-    for (const it of items) { if (d.tasks.length < 3) { d.tasks.push({t:it.t, done:false, pinned:false, steps:it.steps}); a++; } else b++; }
-    ui.open.tasks = true; save(); render(); toast(`📋 ${a} pro Today's 3${b ? ` · ${b} não couberam (só 3 por dia)` : ''}`); },
+    for (const it of items) { d.tasks.push({t:it.t, done:false, pinned:false, steps:it.steps}); a++; }
+    ui.open.tasks = true; save(); render(); toast(`📋 ${a} tarefa${a === 1 ? '' : 's'} em ✅ Hoje`); },
 };
 function stepDone(ti, si, on){
   const t = day(dk()).tasks[ti], st = t && (t.steps || [])[si]; if (!st) return;
   st.done = on;
   if (on && t.steps.every(x => x.done) && !t.done) { t.done = true; t.pinned = false; save(); render();
-    const tk = tasksOf(dk()); toast(tk.length >= 3 && tk.every(x => x.done) ? '3 prioridades feitas! ✨' : `“${t.t}” feita! 🐞 +${ptsTxt(taskPts(t).all)}`); return; }
+    const tk = tasksOf(dk()); toast(tk.length > 1 && tk.every(x => x.done) ? 'Tudo de hoje feito! ✨' : `“${t.t}” feita! 🐞 +${ptsTxt(taskPts(t).all)}`); return; }
   save(); render(); if (on) toast(st.prep ? 'Prep feito 🛠️' : `+${ptsTxt(stepPts(st))} ⭐`);
 }
 function addMinutes(n){
