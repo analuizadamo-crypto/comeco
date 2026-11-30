@@ -576,17 +576,6 @@ function totals(){ const T = {}; for (const s of S.sessions) { const k = dk(s.st
 function sumKeys(T, keys){ const o = {}; for (const k of keys) { const d = T[k]; if (d) for (const id in d) o[id] = (o[id]||0) + d[id]; } return o; }
 const sumIds = (o, ids) => ids.reduce((a, id) => a + (o[id]||0), 0);
 const gymDay = (T, k) => peek(k).gym === true || ((T[k]||{}).gym || 0) > 0;
-const tasksOf = k => peek(k).tasks.map((t,i) => ({...t, i})).filter(t => (t.t||'').trim() && !t.moved);
-/* ==================== points: 1 ponto ≈ 15 min de foco ==================== */
-const STEP_MINS = [5, 10, 15, 20, 25, 30, 45, 60];
-const ptsOf = m => Math.round((m || 0) / 15 * 10) / 10;
-const ptsTxt = n => (Math.round(n * 10) / 10).toLocaleString('pt-BR') + ' pt';
-const guessMin = t => { const m = String(t).match(/(\d+)\s*-?\s*min/i); return m ? Math.min(120, Math.max(5, +m[1])) : 15; };
-const isPrepTxt = t => /\b(mandar|enviar|send|organizar|planejar|reorganizar|calend[aá]rio|fazer (os )?cards|criar (os )?cards|make cards)\b/i.test(t) && !/\b(revisar|review|estudar)\b/i.test(t);
-function stepPts(st){ return st.prep ? 0 : ptsOf(st.min); }
-function taskPts(t){ const S2 = (t.steps || []); return {done: S2.filter(x => x.done).reduce((a, x) => a + stepPts(x), 0), all: S2.reduce((a, x) => a + stepPts(x), 0)}; }
-function dayPts(k){ return tasksOf(k).reduce((a, t) => a + taskPts(t).done, 0); }
-
 /* ==================== prep budget: a daily allowance; past it, prep counts AGAINST study time ==================== */
 function prepBudget(k){
   const parts = [[S.settings.prepBase, 'planejar o dia + buffer']];
@@ -597,7 +586,6 @@ const hasPrep = () => subjects().some(s => s.id === 'prep');
 function prepDone(k, T){ T = T || totals(); let m = (T[k] || {}).prep || 0; if (S.timer && S.timer.subj === 'prep' && k === dk()) m += Math.round((Date.now() - S.timer.start) / 6e4); return m; }
 function prepOver(k, T){ return hasPrep() ? Math.max(0, prepDone(k, T) - prepBudget(k).min) : 0; }
 function netStudy(k, T){ T = T || totals(); return sumIds(T[k] || {}, studyIds()) - prepOver(k, T); }
-const fromTag = f => f ? `<span class="tag">↩︎ ${f === addDays(dk(), -1) ? 'de ontem' : 'de ' + fmtDM(f)}</span>` : '';
 
 function matchSubj(text){
   text = String(text||'');
@@ -672,25 +660,6 @@ function freeNow(){
 
 const fmtDM = k => { const d = parseYmd(k); return `${d.getDate()}/${d.getMonth() + 1}`; };
 
-/* ==================== the brain: what to do next ==================== */
-function nextAction(){
-  const today = dk(), open = tasksOf(today).filter(t => !t.done);
-  const stepOf = t => { const sts = t.steps || [], si = sts.findIndex(x => !x.done); if (si < 0) return null; const st = sts[si];
-    return {subj: st.prep && hasPrep() ? 'prep' : matchSubj(t.t) || matchSubj(st.t) || fallbackSubj(), title: st.t, task: st.t, taskI: `${t.i}.${si}`, stepMin: st.min,
-      why: `${t.pinned ? '📌 ' : ''}${t.t} · passo ${si + 1} de ${sts.length} · ${st.prep ? '🛠️ prep' : ptsTxt(stepPts(st))}`}; };
-  // 1. the pinned task (its next step, if it has steps)
-  const pinned = open.find(t => t.pinned);
-  if (pinned) return stepOf(pinned) || {subj: matchSubj(pinned.t) || fallbackSubj(), title: pinned.t, why: '📌 Sua tarefa fixada de hoje', task: pinned.t, taskI: pinned.i};
-  // 2. the next step of my tasks (then a task without steps)
-  for (const t of open) { const a = stepOf(t); if (a) return a; }
-  const plain = open.find(t => !(t.steps || []).some(x => !x.done));
-  if (plain) return {subj: matchSubj(plain.t) || fallbackSubj(), title: plain.t, why: "✅ Hoje", task: plain.t, taskI: plain.i};
-  // 3. a prazo of mine due in 2 days or less (or late)
-  const due = openDls().find(x => diffDays(today, x.k) <= 2);
-  if (due) return {subj: matchSubj(due.t) || fallbackSubj(), title: due.t, why: `⏳ ${dlWhen(due)}`, task: due.t};
-  return {subj: fallbackSubj(), title: 'O que entra hoje?', why: "Nada fixado nem com prazo perto. Adiciona uma tarefa em ✅ Hoje — ou descansa 🌿", info:true};
-}
-
 /* ==================== streaks + garden ==================== */
 function streak(test){ let k = dk(), n = 0; if (!test(k)) k = addDays(k, -1); while (n < 500 && test(k)) { n++; k = addDays(k, -1); } return n; }
 function best(test, keys){ let b = 0, c = 0; for (const k of keys) { if (test(k)) { c++; b = Math.max(b, c); } else c = 0; } return b; }
@@ -709,7 +678,6 @@ function gardenCounts(T){
     if (sumIds(o, pr) >= 25) leaves++;
     if (d.screen != null && d.screen < st.screenGoal) leaves++;
     if (gymDay(T, k)) leaves++;
-    const tk = tasksOf(k); if (tk.length && tk.every(t => t.done)) bugs++;
   }
   if (keys.length) {
     let w = weekStart(keys[0]);
@@ -807,27 +775,16 @@ function vHome(){
   const [qt, qa] = QUOTES[dayOfYear() % QUOTES.length].split(' — ');
   let html = `<section class="hello"><h1>${greet}${st.name ? ', ' + esc(st.name) : ''} ${icon}</h1><p class="date">${date}</p>
     <div class="page"><p class="quote"><mark>"${esc(qt)}"</mark>${qa ? `<span class="qa">— ${esc(qa)}</span>` : ''}</p></div><p class="why">♡ lembra do porquê · ${esc(st.why)}</p></section>`;
-  html += `<div class="homegrid"><div class="col">` + cardNow();
   const pills = [];
-  if (h >= 19 && !peek(today).reviewed) pills.push(`<button class="pill moon" data-a="nav" data-v="review">🌙 Review de 2 min</button>`);
-  const T = totals(), sk = streak(tests(T).study);
-  if (sk >= 2) pills.push(`<span class="pill">🐞 ${sk} dias seguidos estudando</span>`);
-  const pd = hasPrep() ? prepDone(today, T) : 0, pb = prepBudget(today).min;
-  if (pd > 0) pills.push(pd <= pb ? `<span class="pill">🛠️ prep ${fmtMin(pd)} de ${fmtMin(pb)}</span>`
-    : `<span class="pill" style="border-color:var(--red);color:var(--red)">🛠️ prep passou ${fmtMin(pd - pb)} · −${fmtMin(pd - pb)} do estudo</span>`);
+  if (S.timer || S.brk) pills.push(`<button class="pill moon" data-a="openFocus">▶ timer rodando</button>`);
   const nextAl = S.alarms.filter(a => !a.rung && a.kind === 'timer').sort((a, b) => a.end - b.end)[0];
-  if (nextAl) pills.unshift(`<button class="pill moon" data-a="nav" data-v="timers">⏰ <span class="altime" data-al="${nextAl.id}">${fmtT(nextAl.end - Date.now())}</span></button>`);
+  if (nextAl) pills.push(`<button class="pill moon" data-a="nav" data-v="timers">⏰ <span class="altime" data-al="${nextAl.id}">${fmtT(nextAl.end - Date.now())}</span></button>`);
+  if (h >= 19 && !peek(today).reviewed) pills.push(`<button class="pill moon" data-a="nav" data-v="review">🌙 Review de 2 min</button>`);
   if (pills.length) html += `<div class="pills">${pills.join('')}</div>`;
-  const tk = tasksOf(today), done = tk.filter(t => t.done).length, exL = peek(today).extra || [], dp = dayPts(today);
-  if (ui.open.tasks === undefined) ui.open.tasks = true;
-  html += fold('tasks', "✅ Hoje", tk.length ? `${done}/${tk.length}${exL.length ? ` + ${exL.filter(t => t.done).length}/${exL.length}` : ''}${dp ? ` · ⭐ ${ptsTxt(dp)}` : ''}` : 'vazio', vTasks());
-  html += `</div><div class="col">`;
-  if (S.settings.dayPhotos) html += vDayPhotos(today);
-  const od = openDls(), soon = od.filter(x => diffDays(today, x.k) <= 2).length;
-  if (ui.open.dl === undefined) ui.open.dl = true;
-  html += fold('dl', '⏳ Prazos', od.length ? `${od.length}${soon ? ` · ${soon} perto` : ''}` : 'nenhum', vPrazos());
-  if (st.showCal) { const tev = todayEvents();
+  html += `<div class="homegrid"><div class="col">`;
+  if (st.showCal) { const tev = todayEvents(); if (ui.open.cal === undefined) ui.open.cal = true;
     html += fold('cal', '🗓️ Hoje no calendário', st.calUrl ? `${tev.length} evento${tev.length===1?'':'s'}` : 'conectar', vTimeline()); }
+  html += `</div><div class="col">`;
   const ph = photoOfDay();
   if (ph) html += `<button class="photo" data-a="gallery" aria-label="Abrir mood board"><img src="${ph.data}" alt=""><span class="cap">🖼️ foto do dia</span></button>`;
   else html += `<div class="pills"><button class="pill" data-a="settingsMood">🖼️ Adicionar fotos do mood board</button></div>`;
@@ -838,41 +795,6 @@ function vDayPhotos(k){
   const b = (kind, label) => { const d = dph(k, kind);
     return `<button class="dph ${d ? 'has' : ''}" data-a="dayPh" data-v="${k}|${kind}" aria-label="${label}">${d ? `<img src="${d}" alt="">` : ''}<span>${label}</span></button>`; };
   return `<div class="dphs">${b('plan', '📷 Plano do dia')}${b('done', '✅ O que eu fiz')}</div>`;
-}
-
-function cardNow(){
-  ui.lastA = null;
-  if (S.timer) {
-    const s = subj(S.timer.subj);
-    return `<button class="now" data-a="openFocus"><span class="lbl">Em andamento</span><span class="big">${s.emoji} ${esc(s.name)}</span>
-      <span class="clock" data-tick="run">${fmtT(Date.now() - S.timer.start)}</span><span class="cta">Voltar ao foco</span></button>`;
-  }
-  if (S.brk) return `<button class="now" data-a="openFocus"><span class="lbl">Pausa</span><span class="big">☕ Respira um pouco</span><span class="clock" data-tick="brk">${fmtT(S.brk.until - Date.now())}</span><span class="cta">Abrir</span></button>`;
-  const st = S.settings, a = nextAction(), f = freeNow(), s = subj(a.subj);
-  ui.lastA = a;
-  if (a.info) { ui.card = null;
-    return `<button class="now" data-a="good">${mandalaSVG()}<span class="lbl">Agora</span><span class="big">${esc(a.title)}</span><span class="whyline">${esc(a.why)}</span><span class="cta">＋ Adicionar tarefa</span></button>`; }
-  let lbl = 'Faça isso agora', dur, plan;
-  if (f.late) {
-    plan = Math.min(25, st.block);
-    dur = `Já é tarde. Se quiser, ${plan} min leves — ou descansa e faz o review 🌙`;
-  } else if (f.cur) {
-    lbl = 'Próximo passo';
-    plan = Math.max(5, Math.min(st.block, f.freeMin));
-    dur = `Agora: ${esc(f.curTitle)} até ${clock(f.cur.e)}. Depois, às ${clock(f.from)}: ${plan} min.`;
-  } else if (f.freeMin < st.block) {
-    plan = Math.max(5, f.freeMin);
-    dur = `${plan} min · livre até ${clock(f.to)}`;
-  } else {
-    plan = st.block;
-    dur = f.freeMin >= st.block + st.brk ? `${st.block} min, depois pausa de ${st.brk} · livre até ${clock(f.to)}` : `${st.block} min · livre até ${clock(f.to)}`;
-  }
-  if (a.stepMin) { plan = a.stepMin; dur = f.cur ? `Agora: ${esc(f.curTitle)} até ${clock(f.cur.e)}. Depois: ${plan} min.` : `${plan} min · um passo de cada vez`; }
-  else if (a.cap && plan > a.cap) { plan = a.cap; dur = f.cur ? `Agora: ${esc(f.curTitle)} até ${clock(f.cur.e)}. Depois: ${plan} min leves.` : `${plan} min leves · livre até ${clock(f.to)}`; }
-  ui.card = {subj: a.subj, plan, task: a.task || '', taskI: a.taskI};
-  const title = a.task ? esc(a.title) : `${s.emoji} ${esc(a.title)}`;
-  return `<button class="now" data-a="go">${mandalaSVG()}<span class="lbl">${lbl}</span><span class="big">${title}</span>
-    <span class="whyline">${esc(a.why)}</span><span class="dur">⏱ ${dur}</span><span class="cta">▶ Começar · ${plan} min</span></button>`;
 }
 
 function vTimeline(){
@@ -896,61 +818,6 @@ function vTimeline(){
   return html;
 }
 
-function vTasks(){
-  const k = dk(), tk = tasksOf(k);
-  let html = tk.map(t => { const sts = t.steps || [], p = taskPts(t);
-    let h = `<div class="task ${t.done?'done':''}"><button class="check" data-a="tcheck" data-v="${t.i}" aria-label="Feito">${t.done?'✓':''}</button>
-    <span class="tx">${esc(t.t)}${fromTag(t.from)}${p.all ? ` <span class="pt">${ptsTxt(p.done)} / ${ptsTxt(p.all)}</span>` : ''}</span><button class="pin ${t.pinned?'on':''}" data-a="tpin" data-v="${t.i}" aria-label="Fixar">📌</button></div>`;
-    if (sts.length) h += `<div class="steps">${sts.map((x, si) => `<div class="step ${x.done ? 'done' : ''}"><button class="sc" data-a="scheck" data-v="${t.i}.${si}" aria-label="Passo feito">${x.done ? '✓' : ''}</button>
-      <span class="tx">${esc(x.t)}</span><button class="pt ${x.prep ? 'prep' : ''}" data-a="smin" data-v="${t.i}.${si}" aria-label="Mudar tempo">${x.prep ? '🛠️ prep' : `${x.min}′ · ${ptsTxt(stepPts(x))}`}</button>
-      <button class="x" data-a="sdel" data-v="${t.i}.${si}" aria-label="Apagar passo">✕</button></div>`).join('')}</div>`;
-    else if (!t.done) h += `<p class="hint">✏️ Escreve os <b>passos pequenos</b>. O primeiro tem que dar pra começar em 1 minuto.</p>`;
-    if (!t.done && (ui.stepFor === t.i || !sts.length)) h += `<div class="stepadd"><input id="stepIn-${t.i}" placeholder="${sts.length ? 'Próximo passo…' : 'ex: abrir o material e ler o resumo'}" enterkeyhint="done" maxlength="80">
-      <select id="stepMin-${t.i}" aria-label="Minutos">${STEP_MINS.map(m => `<option value="${m}" ${m === 15 ? 'selected' : ''}>${m}′</option>`).join('')}</select><button class="btn" data-a="stepAdd" data-v="${t.i}" aria-label="Adicionar passo">＋</button></div>`;
-    else if (!t.done) h += `<p class="hint" style="margin-top:0"><button class="link" data-a="stepFor" data-v="${t.i}">＋ passo</button></p>`;
-    return h; }).join('');
-  if (!tk.length) html += `<p class="muted small">Nada ainda. O que entra hoje?</p>`;
-  html += `<div class="row" style="margin-top:6px"><input id="newTask" placeholder="Adicionar prioridade…" enterkeyhint="done" maxlength="80"><button class="btn" data-a="taskAdd" aria-label="Adicionar">＋</button></div>`;
-  if (tk.length) html += `<p class="muted small" style="margin:8px 0 0">📌 = fixar. O próximo passo da tarefa fixada (ou da primeira com passos) vira o “Faça isso agora”. ⭐ 1 pt ≈ 15 min de foco · toque no tempo pra mudar.</p>`;
-  /* old "Também quero fazer" items (from when there was a limit of 3) still show, without a lock */
-  const ex = peek(k).extra || [];
-  if (ex.length) html += `<p class="small" style="margin:14px 0 2px"><b>✨ Também quero fazer</b></p>` + ex.map((t, i) => `<div class="task ${t.done ? 'done' : ''}">
-      <button class="check" data-a="xcheck" data-v="${i}" aria-label="Feito">${t.done ? '✓' : ''}</button><span class="tx">${esc(t.t)}${fromTag(t.from)}</span>
-      <button class="pin on" style="opacity:.6" data-a="xdel" data-v="${i}" aria-label="Apagar">✕</button></div>`).join('');
-  html += vPlanTools();
-  return html;
-}
-
-/* planning tools under ✅ Hoje: a capped planning timer, the prep limit, pasting a plan */
-function vPlanTools(){
-  const k = dk(), pb = prepBudget(k), left = Math.max(0, pb.min - prepDone(k));
-  return `<div class="row" style="margin-top:14px;flex-wrap:wrap"><button class="btn ghost" data-a="planTimer">⏱ Planejar · ${Math.min(10, left) || 5} min</button>
-    <span class="muted small" style="flex:1;min-width:160px">Conta como 🛠️ prep. Quando tocar: chega de planejar, começa.</span></div>
-  <details class="help" style="margin-top:10px"><summary>🛠️ Limite de prep hoje: ${fmtMin(pb.min)}</summary>
-    <p class="small" style="margin:6px 0">${pb.parts.map(([m, t]) => `${m} min ${esc(t)}`).join(' + ')}.</p>
-    <p class="small" style="margin:0">Prep = planejar, organizar material, reorganizar o calendário. Até o limite, tudo certo. <b>Passou, cada minuto a mais desconta do estudo do dia.</b> A base muda em ⚙️.</p></details>
-  <details class="help"><summary>📋 Colar um plano</summary><p class="small" style="margin:6px 0">Uma tarefa por linha. Passos começam com “-”. Minutos no fim (opcional):</p>
-    <pre class="small" style="white-space:pre-wrap;margin:0 0 6px">Estudar capítulo 3\n- ler o resumo · 10\n- fazer 5 exercícios · 25</pre>
-    <textarea id="planPaste" placeholder="Cola aqui…"></textarea><button class="btn ghost wide" data-a="planPaste">Importar</button></details>`;
-}
-/* ⏳ prazos: things really due, typed in by her */
-const openDls = () => S.dls.filter(x => !x.done).sort((a, b) => (a.k + (a.hm || '99')).localeCompare(b.k + (b.hm || '99')));
-function dlWhen(x){
-  const dd = diffDays(dk(), x.k), wd = parseYmd(x.k).toLocaleDateString('pt-BR', {weekday:'short'}).replace('.', '');
-  const when = dd < 0 ? `atrasado ${-dd} dia${dd === -1 ? '' : 's'}` : dd === 0 ? 'hoje' : dd === 1 ? 'amanhã' : `em ${dd} dias`;
-  return `${when} · ${wd} ${fmtDM(x.k)}${x.hm ? ' ' + x.hm : ''}`;
-}
-function vPrazos(){
-  const today = dk(), list = openDls();
-  let html = list.map(x => { const dd = diffDays(today, x.k);
-    return `<div class="dl ${dd <= 2 ? 'soon' : ''}"><span>${dd < 0 ? '⚠️' : '⏳'}</span><span><b>${esc(x.t)}</b><br><span class="muted small" style="${dd < 0 ? 'color:var(--red)' : ''}">${esc(dlWhen(x))}</span></span>
-      <button class="pin on" style="opacity:1" data-a="dlDone" data-v="${x.id}" aria-label="Feito">✓</button><button class="pin" style="opacity:.6" data-a="dlDel" data-v="${x.id}" aria-label="Apagar">✕</button></div>`; }).join('')
-    || `<p class="muted small" style="margin:0 0 6px">Nada com prazo. Coloca aqui só o que é entrega de verdade (apresentação, HW, prova).</p>`;
-  html += `<div class="row" style="margin-top:8px;flex-wrap:wrap"><input id="dlT" placeholder="O que vence? ex: HW 13" maxlength="80" style="flex:2 1 160px">
-    <input id="dlK" type="date" min="${today}" aria-label="Data" style="flex:1 1 130px"><input id="dlH" type="time" aria-label="Hora (opcional)" style="flex:1 1 100px">
-    <button class="btn" data-a="dlAdd" aria-label="Adicionar prazo">＋</button></div>`;
-  return html;
-}
 function goalsBars(keys, wm, elapsed){
   const list = subjects().filter(s => s.goal > 0);
   if (!list.length) return `<p class="muted">Sem metas semanais. Dá pra criar em ⚙️.</p>`;
@@ -982,7 +849,7 @@ function vTimers(){
 
 function vReview(){
   const k = dk(), tm = addDays(k, 1), T = totals(), o = T[k] || {}, d = peek(k), st = S.settings;
-  const study = netStudy(k, T), ov = prepOver(k, T), pd = hasPrep() ? prepDone(k, T) : 0, pb = prepBudget(k).min, pts = dayPts(k), tk = tasksOf(k), done = tk.filter(t => t.done).length;
+  const study = netStudy(k, T), ov = prepOver(k, T), pd = hasPrep() ? prepDone(k, T) : 0, pb = prepBudget(k).min, _ = 0;
   const other = subjects().filter(s => !s.study && (o[s.id]||0) > 0);
   let w1;
   if (study > 0) w1 = `Você estudou ${fmtMin(study)} hoje 🌿`;
@@ -991,9 +858,8 @@ function vReview(){
   const chips = subjects().filter(s => (o[s.id]||0) > 0).map(s => `<span class="chip">${s.emoji} ${esc(s.name)} ${fmtMin(o[s.id])}</span>`).join('');
   let html = `<h2>Evening review 🌙</h2><p class="muted" style="margin:0">Menos de 2 minutos. Depois, descanso.</p>
     <div class="card wins" style="padding-top:0;overflow:hidden">${dancersSVG()}<div class="w1" style="margin-top:14px">${w1}</div>${chips ? `<div class="chips">${chips}</div>` : ''}
-    ${pts ? `<div class="small">⭐ ${ptsTxt(pts)} hoje</div>` : ''}
     ${pd ? `<div class="small" style="${ov ? 'color:var(--red)' : ''}">🛠️ Prep ${fmtMin(pd)} de ${fmtMin(pb)}${ov ? ` · passou ${fmtMin(ov)}, já descontado do estudo. Amanhã: planeja menos, começa antes 💛` : ' · dentro do limite ✓'}</div>` : ''}
-    ${tk.length ? `<div class="small">✅ ${done} de ${tk.length} tarefa${tk.length===1?'':'s'} feita${tk.length===1?'':'s'}${done===tk.length ? ' — todas! 🐞' : ''}</div>` : ''}</div>`;
+    </div>`;
   if (S.settings.dayPhotos) html += `<div class="card"><b>📷 Plano × ✅ O que eu fiz</b><p class="muted small" style="margin:4px 0 10px">Uma foto de cada, se quiser.</p>${vDayPhotos(k)}</div>`;
   const sv = d.screen != null ? `${Math.floor(d.screen/60)}:${pad(d.screen%60)}` : '';
   html += `<div class="card"><b>📱 Screen Time de hoje</b><p class="muted small" style="margin:4px 0 10px">Ajustes → Tempo de Uso → um número só.</p>
@@ -1001,12 +867,6 @@ function vReview(){
   html += `<div class="card"><b>🏃‍♀️ Gym hoje?</b><div class="yn" style="margin-top:10px">
     <button class="chip yes ${d.gym===true||(o.gym||0)>0?'on':''}" data-a="gym" data-v="1">Sim 💪</button>
     <button class="chip ${d.gym===false?'on':''}" data-a="gym" data-v="0">Hoje não</button></div></div>`;
-  const tt = peek(tm).tasks;
-  const sug = suggestions().filter(s => !tt.some(t => t.t === s)).slice(0, 4);
-  html += `<div class="card"><b>✨ Amanhã</b><p class="muted small" style="margin:4px 0 6px">Escolhe pouco. 📌 fixa a primeira coisa da manhã.</p>
-    ${[0,1,2].map(i => `<div class="tm"><span class="n">${i+1}</span><input data-in="tm:${i}" maxlength="80" placeholder="${['ex: estudar capítulo 3','ex: lista de exercícios','(opcional)'][i]}" value="${esc((tt[i]||{}).t||'')}">
-    <button class="pin ${(tt[i]||{}).pinned?'on':''}" data-a="tmpin" data-v="${i}" aria-label="Fixar">📌</button></div>`).join('')}
-    ${sug.length ? `<div class="chips">${sug.map(s => `<button class="chip" data-a="sug" data-v="${esc(s)}">＋ ${esc(s)}</button>`).join('')}</div>` : ''}</div>`;
   html += `<button class="btn green wide" data-a="reviewDone">${d.reviewed ? 'Salvo ✓ Boa noite 🌙' : 'Pronto, boa noite 🌙'}</button>`;
   return html;
 }
@@ -1016,14 +876,6 @@ function screenFb(m){
   if (m < g) return `<span class="fb good">= ${fmtMin(m)} · abaixo de ${fmtMin(g)} 🌿 lindo!</span>`;
   return `<span class="fb soft">= ${fmtMin(m)} · um pouco acima da meta. Amanhã é outra chance — celular longe da cama ajuda 💛</span>`;
 }
-function suggestions(){
-  const out = [];
-  for (const x of openDls().filter(x => diffDays(dk(), x.k) <= 7)) out.push(x.t);
-  const keys = weekKeys(dk()), wm = sumKeys(totals(), keys);
-  for (const s of subjects()) if (s.goal > 0 && (wm[s.id]||0) < s.goal*60) out.push(`${s.name}: ${S.settings.block} min`);
-  return [...new Set(out)];
-}
-
 function vWeek(){
   return `<div class="seg"><button class="${ui.wmode==='week'?'on':''}" data-a="wmode" data-v="week">Semana</button><button class="${ui.wmode==='sem'?'on':''}" data-a="wmode" data-v="sem">Semestre</button></div>`
     + (ui.wmode === 'sem' ? vSem() : vWk());
@@ -1347,17 +1199,16 @@ function finishTimer(silent){
     if (min >= 1 && t.subj === 'prep') {
       const k = dk(), pd = prepDone(k), pb = prepBudget(k).min;
       celebrate(`🛠️ ${fmtMin(min)} de prep`, pd <= pb ? `Prep hoje: ${fmtMin(pd)} de ${fmtMin(pb)}. Agora, chega de planejar.` : `Prep passou ${fmtMin(pd - pb)} do limite — isso desconta do estudo. Bora fazer de verdade 💛`,
-        `<button class="btn green wide" data-a="yayGo">▶ Agora: começar o 1º passo</button>`);
+        '');
     } else if (min >= 1) {
-      const taskBtn = (t.task && t.taskI != null) ? `<button class="btn green wide" data-a="yayTask" data-v="${t.taskI}">✓ Marcar “${esc(t.task)}” como feit${String(t.taskI).includes('.') ? 'o' : 'a'}</button>` : '';
-      celebrate(`Bom trabalho! ${fmtMin(min)} de ${esc(s.name)}`, sessionNote(), taskBtn);
+      celebrate(`Bom trabalho! ${fmtMin(min)} de ${esc(s.name)}`, sessionNote());
     } else toast('Tudo bem — recomeçar também conta. 💛');
   }
   return min;
 }
 function sessionNote(){
-  const T = totals(), today = dk(), st = netStudy(today, T), ov = prepOver(today, T), pt = dayPts(today);
-  return (st > 0 ? `Hoje você já estudou ${fmtMin(st)} 🌿` : 'Cada bloco conta 🌿') + (pt ? ` · ⭐ ${ptsTxt(pt)}` : '') + (ov ? ` (prep passou ${fmtMin(ov)})` : '');
+  const T = totals(), today = dk(), st = netStudy(today, T), ov = prepOver(today, T);
+  return (st > 0 ? `Hoje você já estudou ${fmtMin(st)} 🌿` : 'Cada bloco conta 🌿') + (ov ? ` (prep passou ${fmtMin(ov)})` : '');
 }
 let lastMinute = -1;
 function tick(force){
@@ -1462,8 +1313,6 @@ function newSemester(){
 const A = {
   nav: v => { ui.view = v; ui.sheet = null; render(); window.scrollTo(0, 0); },
   fold: v => { ui.open[v] = !ui.open[v]; render(); },
-  go: () => { const c = ui.card; if (c) startTimer(c.subj, c.plan, c.task, c.taskI); },
-  good: () => { ui.open.tasks = true; render(); const n = $('#newTask'); if (n) { n.scrollIntoView({block:'center'}); n.focus(); } },
   alarm: n => { const sj = S.alSubj && subjects().some(x => x.id === S.alSubj) ? S.alSubj : ''; addAlarm(+n, '', 'timer', sj); render();
     toast(`⏰ Timer de ${n} min${sj ? ` pra ${subj(sj).name}` : ''} — toca às ${clock(Date.now() + n*6e4)}`); },
   alSubj: v => { S.alSubj = v || ''; save(); render(); },
@@ -1481,19 +1330,6 @@ const A = {
       S.brk = {until: Date.now() + S.settings.brk*6e4, subj: id}; if (S.settings.ring) S.brk.alarmId = addAlarm(S.settings.brk, 'Fim da pausa ☕', 'break'); save(); render(); toast('Bloco salvo ✓ Agora, pausa.'); } },
   brkBack: () => { const id = S.brk ? S.brk.subj : S.lastSubj; if (S.brk && S.brk.alarmId) removeAlarm(S.brk.alarmId); S.brk = null; startTimer(id, S.settings.block); },
   brkEnd: () => { if (S.brk && S.brk.alarmId) removeAlarm(S.brk.alarmId); S.brk = null; save(); render(); celebrate('Bom trabalho! 🐞', sessionNote()); },
-  tcheck: (i, el) => { const d = day(dk()), t = d.tasks[+i]; if (!t) return; t.done = !t.done; if (t.done) { t.pinned = false; const r = el.getBoundingClientRect(); flyBug(r.left + 3, r.top);
-    const tk = tasksOf(dk()); toast(tk.length > 1 && tk.every(x => x.done) ? 'Tudo de hoje feito! ✨' : 'Feito! 🐞'); } save(); render(); },
-  tpin: i => { const d = day(dk()); d.tasks.forEach((t, j) => t.pinned = j === +i ? !t.pinned : false); save(); render(); },
-  taskAdd: () => { const inp = $('#newTask'); const v = (inp && inp.value || '').trim(); if (!v) { inp && inp.focus(); return; }
-    const d = day(dk()); d.tasks = d.tasks.filter(t => (t.t||'').trim());
-    d.tasks.push({t:v, done:false, pinned:false, steps:[]}); ui.stepFor = d.tasks.length - 1; save(); ui.open.tasks = true; render();
-    setTimeout(() => { const n = $('#stepIn-' + (d.tasks.length - 1)); n && n.focus(); }, 0); },
-  extraAdd: () => { const inp = $('#newExtra'); const v = (inp && inp.value || '').trim(); if (!v) { inp && inp.focus(); return; }
-    const d = day(dk()); d.extra = d.extra || []; if (d.extra.length >= 10) { toast('Já tem bastante pra hoje 💛'); return; }
-    d.extra.push({t:v, done:false}); save(); ui.open.tasks = true; render(); setTimeout(() => { const n = $('#newExtra'); n && n.focus(); }, 0); },
-  xcheck: (i, el) => { const d = day(dk()), t = (d.extra || [])[+i]; if (!t) return; t.done = !t.done;
-    if (t.done) { const r = el.getBoundingClientRect(); flyBug(r.left + 3, r.top); toast('Feito! 🐞'); } save(); render(); },
-  xdel: i => { const d = day(dk()); (d.extra || []).splice(+i, 1); save(); render(); },
   refresh: () => fetchCal(true),
   settings: () => { ui.sheet = 'settings'; render(); },
   close: () => { ui.sheet = null; render(); },
@@ -1503,11 +1339,6 @@ const A = {
   addMin: n => addMinutes(+n),
   addCustom: () => { const n = parseInt(($('#addCustom')||{}).value, 10); if (n > 0 && n < 1000) addMinutes(n); else toast('Digita os minutos 🙂'); },
   gym: v => { const d = day(dk()); d.gym = v === '1'; save(); render(); if (d.gym) toast('Corpo agradece 💪'); },
-  tmpin: i => { const d = day(addDays(dk(), 1)); while (d.tasks.length <= +i) d.tasks.push({t:'', done:false, pinned:false});
-    d.tasks.forEach((t, j) => t.pinned = j === +i ? !t.pinned : false); save(); render(); },
-  sug: v => { const d = day(addDays(dk(), 1)); while (d.tasks.length < 3) d.tasks.push({t:'', done:false, pinned:false});
-    const slot = d.tasks.findIndex(t => !(t.t||'').trim()); if (slot < 0) { toast('Já tem 3 — perfeito assim 💛'); return; }
-    d.tasks[slot].t = v; save(); render(); },
   reviewDone: () => { const d = day(dk()); d.reviewed = true; save(); render(); celebrate('Bom trabalho hoje 🌙', 'Desliga a tela. Amanhã eu te digo por onde começar.'); },
   wmode: v => { ui.wmode = v; render(); },
   wk: v => { ui.wOff = Math.min(0, ui.wOff + (+v)); render(); },
@@ -1526,57 +1357,14 @@ const A = {
   delPhoto: async id => { if (!confirm('Remover esta foto do mood board?')) return; try { await IDB.del(id); } catch(e) {} PH = PH.filter(p => p.id !== id); render(); },
   yayClose: () => { $('#yay').classList.remove('show'); },
   /* ⏳ prazos */
-  dlAdd: () => { const t = ($('#dlT') || {}).value, k = ($('#dlK') || {}).value, hm = ($('#dlH') || {}).value;
-    if (!t || !t.trim()) { toast('Escreve o que vence 🙂'); $('#dlT').focus(); return; }
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(k || '')) { toast('Escolhe a data 📅'); $('#dlK').focus(); return; }
-    S.dls.push({id: uid(), t: t.trim().slice(0, 80), k, hm: /^\d{1,2}:\d{2}$/.test(hm || '') ? hm : '', done: false}); ui.open.dl = true; save(); render(); toast('⏳ Prazo adicionado'); },
-  dlDone: v => { const x = S.dls.find(d => d.id === v); if (!x) return; x.done = true; save(); render(); toast('Entregue! 🐞'); },
-  dlDel: v => { if (!confirm('Apagar este prazo?')) return; S.dls = S.dls.filter(d => d.id !== v); save(); render(); },
   /* 📷 / ✅ day photos */
   dayPh: v => { const [k, kind] = v.split('|'); if (dph(k, kind)) { ui.dph = {k, kind}; ui.sheet = 'dayph'; render(); } else A.dayPhPick(v); },
   dayPhPick: v => { const [k, kind] = v.split('|'); ui.dphPick = {k, kind}; const f = $('#dayFile'); f.value = ''; f.click(); },
   dayPhDel: () => { const {k, kind} = ui.dph || {}; if (!k || !confirm('Apagar esta foto?')) return; const id = k + ':' + kind;
     IDB.ddel(id).catch(() => {}); DPH[id] = null; ui.sheet = null; render(); toast('Foto apagada'); },
-  yayTask: i => { $('#yay').classList.remove('show');
-    const [ti, si] = String(i).split('.');
-    if (si != null) { stepDone(+ti, +si, true); return; }
-    const d = day(dk()), t = d.tasks[+ti]; if (t) { t.done = true; t.pinned = false; save(); } render(); toast('Tarefa feita! 🐞'); },
-  yayGo: () => { $('#yay').classList.remove('show'); ui.view = 'home'; render(); if (ui.card) A.go(); },
   /* steps */
-  scheck: (v, el) => { const [ti, si] = v.split('.').map(Number), t = day(dk()).tasks[ti], st = t && (t.steps || [])[si]; if (!st) return;
-    if (!st.done) { const r = el.getBoundingClientRect(); flyBug(r.left + 3, r.top); }
-    stepDone(ti, si, !st.done); },
-  smin: v => { const [ti, si] = v.split('.').map(Number), st = ((day(dk()).tasks[ti] || {}).steps || [])[si]; if (!st) return;
-    if (st.prep) { st.prep = false; } else { const j = STEP_MINS.indexOf(st.min); if (j === STEP_MINS.length - 1) st.prep = true; st.min = STEP_MINS[(j + 1) % STEP_MINS.length]; if (st.prep) st.min = 15; }
-    save(); render(); },
-  sdel: v => { const [ti, si] = v.split('.').map(Number), t = day(dk()).tasks[ti]; if (!t || !t.steps) return; t.steps.splice(si, 1); save(); render(); },
-  stepFor: v => { ui.stepFor = +v; render(); const n = $('#stepIn-' + v); n && n.focus(); },
-  stepAdd: v => { const i = +v, inp = $('#stepIn-' + i), val = (inp && inp.value || '').trim(); if (!val) { inp && inp.focus(); return; }
-    const t = day(dk()).tasks[i]; if (!t) return; t.steps = t.steps || [];
-    if (t.steps.length >= 8) { toast('8 passos já é bastante — o resto vai depois 💛'); return; }
-    const sel = $('#stepMin-' + i), m = /\d+\s*-?\s*min/i.test(val) ? guessMin(val) : +(sel && sel.value) || 15;
-    t.steps.push({t:val, min:m, done:false, prep:isPrepTxt(val)}); ui.stepFor = i; save(); render();
-    setTimeout(() => { const n = $('#stepIn-' + i); n && n.focus(); }, 0); },
   /* plano de ataque */
-  planTimer: () => { if (!hasPrep()) { toast('Adiciona “Prep” em ⚙️ Matérias pra contar o tempo de planejar'); return; }
-    const left = prepBudget(dk()).min - prepDone(dk()); startTimer('prep', Math.min(10, left) > 0 ? Math.min(10, left) : 5, 'Planejar o dia'); ui.focusMin = true; ui.open.plan = true; ui.open.tasks = true; render();
-    toast('⏱ Planejando… quando tocar, chega 💛'); },
-  planPaste: () => { const ta = $('#planPaste'), txt = (ta && ta.value || '').trim(); if (!txt) { toast('Cola o plano primeiro 🙂'); return; }
-    const items = []; for (const raw of txt.split(/\n/)) { const line = raw.trim(); if (!line) continue;
-      const m = line.match(/^[-–•*]\s*(.+?)(?:\s*[·|(]\s*(\d+)\s*(?:min|′|')?\)?)?$/i);
-      if (m && items.length) { const mm = m[2] ? Math.min(120, Math.max(5, +m[2])) : guessMin(m[1]); items[items.length - 1].steps.push({t:m[1].slice(0, 80), min:mm, done:false, prep:isPrepTxt(m[1])}); }
-      else items.push({t:line.replace(/^\d+[.)]\s*|^#+\s*/, '').slice(0, 80), steps:[]}); }
-    const d = day(dk()); d.tasks = d.tasks.filter(t => (t.t || '').trim()); let a = 0, b = 0;
-    for (const it of items) { d.tasks.push({t:it.t, done:false, pinned:false, steps:it.steps}); a++; }
-    ui.open.tasks = true; save(); render(); toast(`📋 ${a} tarefa${a === 1 ? '' : 's'} em ✅ Hoje`); },
 };
-function stepDone(ti, si, on){
-  const t = day(dk()).tasks[ti], st = t && (t.steps || [])[si]; if (!st) return;
-  st.done = on;
-  if (on && t.steps.every(x => x.done) && !t.done) { t.done = true; t.pinned = false; save(); render();
-    const tk = tasksOf(dk()); toast(tk.length > 1 && tk.every(x => x.done) ? 'Tudo de hoje feito! ✨' : `“${t.t}” feita! 🐞 +${ptsTxt(taskPts(t).all)}`); return; }
-  save(); render(); if (on) toast(st.prep ? 'Prep feito 🛠️' : `+${ptsTxt(stepPts(st))} ⭐`);
-}
 function addMinutes(n){
   const id = ui.addSubj || S.lastSubj || subjects()[0].id;
   const k = ui.addDay === 'y' ? addDays(dk(), -1) : dk();
@@ -1604,9 +1392,6 @@ function onInput(e){
     s[b] = b === 'goal' ? Math.max(0, parseFloat(String(val).replace(',', '.')) || 0) : val;
   } else if (type === 'screen') {
     const p = parseHM(val), d = day(dk()); d.screen = p; const fb = $('#scfb'); if (fb) fb.innerHTML = screenFb(p);
-  } else if (type === 'tm') {
-    const d = day(addDays(dk(), 1)); while (d.tasks.length < 3) d.tasks.push({t:'', done:false, pinned:false});
-    d.tasks[+a].t = String(val).slice(0, 80);
   }
   save();
 }
@@ -1617,11 +1402,7 @@ document.addEventListener('change', e => {
   if (e.target.id === 'photoFile' && e.target.files && e.target.files.length) addPhotos([...e.target.files]);
   if (e.target.id === 'dayFile' && e.target.files && e.target.files[0] && ui.dphPick) { const {k, kind} = ui.dphPick; ui.sheet = null; setDayPhoto(k, kind, e.target.files[0]); }
 });
-document.addEventListener('keydown', e => {
-  if (e.key === 'Enter' && e.target.id === 'newTask') { e.preventDefault(); A.taskAdd(); }
-  if (e.key === 'Enter' && e.target.id === 'newExtra') { e.preventDefault(); A.extraAdd(); }
-  if (e.key === 'Enter' && e.target.id === 'dlT') { e.preventDefault(); A.dlAdd(); }
-  if (e.key === 'Enter' && /^stepIn-\d+$/.test(e.target.id || '')) { e.preventDefault(); A.stepAdd(e.target.id.slice(7)); } });
+document.addEventListener('keydown', e => { });
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible') return;
   if (Date.now() - (S.cal.at||0) > 10*6e4) fetchCal(false);
