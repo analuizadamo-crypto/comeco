@@ -437,8 +437,6 @@ const DEFAULT_SUBJECTS = [
   {id:'gym',   name:'Gym/Saúde',emoji:'🏃‍♀️', goal:0,  kw:'Gym, Academia, Run',        study:false, prio:false, color:'#65A547'},
   {id:'work',  name:'Trabalho', emoji:'💼', goal:0,  kw:'Work, Trabalho, Shift',      study:false, prio:false, color:'#A26552'}
 ];
-const RX_EXAM = /\b(exams?|provas?|midterms?)\b/i;
-const RX_DUE  = /\b(due|entrega)\b/i;
 
 /* ==================== tiny utils ==================== */
 const $ = (s, el=document) => el.querySelector(s);
@@ -476,7 +474,7 @@ function defaults(){
     settings:{ name:'', ring:true, why:'Escreve aqui o seu porquê (em ⚙️).', calUrl:'', block:50, brk:10, screenGoal:120,
       dayStart:'07:00', dayEnd:'22:00', theme:'auto', prepBase:10, dayPhotos:true, showCal:false, semName:'Semestre', semStart:dk(), semEnd:addDays(dk(), 120),
       subjects: clone(DEFAULT_SUBJECTS) },
-    sessions:[], days:{}, timer:null, brk:null, alarms:[], cal:{at:0, events:[], err:''}, archive:[], lastSubj:'study', lastBackup:0, wait:[], prepAdded:true, prepV2:true };
+    sessions:[], days:{}, timer:null, brk:null, alarms:[], cal:{at:0, events:[], err:''}, archive:[], lastSubj:'study', lastBackup:0, dls:[], prepAdded:true, prepV2:true };
 }
 function load(){
   const d = defaults(); let s = null;
@@ -499,7 +497,7 @@ function normalize(s){
   if (!s.cal || !Array.isArray(s.cal.events)) s.cal = d.cal;
   if (!Array.isArray(s.archive)) s.archive = [];
   if (!Array.isArray(s.alarms)) s.alarms = [];
-  if (!Array.isArray(s.wait)) s.wait = [];
+  if (!Array.isArray(s.dls)) s.dls = [];
   if (!s.prepV2) { if (s.settings.prepBase === 15) s.settings.prepBase = 10; s.prepV2 = true; }
   if (s.settings.ring === undefined) s.settings.ring = true;
   s.settings.subjects.forEach((x, i) => { if (!x.color) x.color = PALETTE[i % PALETTE.length]; else if (OLD_COLORS[x.color]) x.color = OLD_COLORS[x.color]; });
@@ -578,50 +576,6 @@ function sumKeys(T, keys){ const o = {}; for (const k of keys) { const d = T[k];
 const sumIds = (o, ids) => ids.reduce((a, id) => a + (o[id]||0), 0);
 const gymDay = (T, k) => peek(k).gym === true || ((T[k]||{}).gym || 0) > 0;
 const tasksOf = k => peek(k).tasks.map((t,i) => ({...t, i})).filter(t => (t.t||'').trim() && !t.moved);
-/* ==================== 📦 Esperando: unfinished tasks wait in a closed box, not in Today's 3 ==================== */
-function toWait(x, k){
-  const t = (x.t || '').trim(); if (!t) return;
-  const steps = (x.steps || []).filter(st => !st.done).map(st => ({t:st.t, min:st.min, done:false, prep:!!st.prep}));
-  const ex = S.wait.find(w => w.t === t);
-  if (ex) { if (steps.length && !(ex.steps || []).length) ex.steps = steps; return; }
-  S.wait.push({id:uid(), t, steps, since: x.since || x.from || k});
-}
-function carryOver(){
-  const today = dk();
-  /* one time: what the old rollover already pushed into today goes to the box */
-  if (!S.waitMig) {
-    const d = S.days[today];
-    if (d) {
-      (d.tasks || []).forEach(x => { if (x.from && !x.done && !x.moved) { toWait(x, x.from); x.moved = today; } });
-      (d.extra || []).forEach(x => { if (x.from && !x.done && !x.moved) { toWait(x, x.from); x.moved = today; } });
-      d.tasks = (d.tasks || []).filter(x => !x.moved); d.extra = (d.extra || []).filter(x => !x.moved);
-    }
-    S.waitMig = true; save();
-  }
-  if (S.lastRoll === today) return;
-  const keys = Object.keys(S.days).filter(k => k < today && k >= addDays(today, -7)).sort();
-  const n0 = S.wait.length;
-  for (const k of keys) { const d = S.days[k];
-    (d.tasks || []).forEach(x => { if ((x.t || '').trim() && !x.done && !x.moved) { x.moved = today; toWait(x, k); } });
-    (d.extra || []).forEach(x => { if ((x.t || '').trim() && !x.done && !x.moved) { x.moved = today; toWait(x, k); } });
-  }
-  /* things scheduled for today come out of the box (if there's room in the 3) */
-  let full = 0;
-  for (const w of S.wait.filter(w => w.on && w.on <= today)) {
-    const t = day(today); t.tasks = t.tasks.filter(x => (x.t || '').trim());
-    if (t.tasks.length < 3) { t.tasks.push(waitToTask(w)); S.wait = S.wait.filter(x => x !== w); }
-    else { delete w.on; full++; }
-  }
-  S.lastRoll = today;
-  const n = S.wait.length - n0;
-  if (n > 0) setTimeout(() => toast(`📦 ${n} tarefa${n === 1 ? '' : 's'} foi pra caixa “Esperando”. Abre só se quiser.`), 400);
-  else if (full) setTimeout(() => toast(`📅 ${full} agendada${full === 1 ? '' : 's'} pra hoje ficou no 📦 (o 3 já estava cheio)`), 400);
-  save();
-}
-const waitToTask = w => ({t:w.t, done:false, pinned:false, from:w.since, since:w.since, steps:clone(w.steps || [])});
-const waitAge = w => Math.max(0, diffDays(w.since || dk(), dk()));
-const waitFlag = w => !w.on && waitAge(w) >= 3;
-
 /* ==================== points: 1 ponto ≈ 15 min de foco ==================== */
 const STEP_MINS = [5, 10, 15, 20, 25, 30, 45, 60];
 const ptsOf = m => Math.round((m || 0) / 15 * 10) / 10;
@@ -674,13 +628,6 @@ function countdown(e){
   if (dd <= 0) return 'hoje' + at;
   if (dd === 1) return 'amanhã' + at;
   return `em ${dd} dias`;
-}
-function deadlines(days){
-  const now = Date.now(), t0 = new Date(); t0.setHours(0,0,0,0);
-  const lim = t0.getTime() + (days+1)*864e5;
-  return events().filter(e => (RX_EXAM.test(e.title) || RX_DUE.test(e.title)) && e.en > now && e.s < lim)
-    .map(e => ({...e, exam: RX_EXAM.test(e.title), dd: Math.max(0, diffDays(ymd(new Date()), ymd(new Date(e.s))))}))
-    .sort((a, b) => a.s - b.s);
 }
 async function fetchCal(manual){
   const url = (S.settings.calUrl||'').trim();
@@ -737,14 +684,10 @@ function nextAction(){
   for (const t of open) { const a = stepOf(t); if (a) return a; }
   const plain = open.find(t => !(t.steps || []).some(x => !x.done));
   if (plain) return {subj: matchSubj(plain.t) || fallbackSubj(), title: plain.t, why: "✅ Today's 3", task: plain.t, taskI: plain.i};
-  // 3. EXAM / DUE from Google Calendar
-  const dls = S.settings.showCal ? deadlines(7) : [], ex = dls.find(e => e.exam), du = dls.find(e => !e.exam && e.dd <= 2);
-  if (ex) { const id = matchSubj(ex.title) || fallbackSubj(); return {subj:id, title:`Estudar pra ${ex.title}`, why:`🗓️ ${ex.title} · ${countdown(ex)}`}; }
-  if (du) return {subj: matchSubj(du.title) || fallbackSubj(), title: du.title, why: `🗓️ Entrega ${countdown(du)}`, task: du.title};
-  // 4. the oldest thing in 📦 Esperando
-  const w = S.wait.filter(x => !x.on).sort((a, b) => (a.since || '').localeCompare(b.since || ''))[0];
-  if (w) return {subj: matchSubj(w.t) || fallbackSubj(), title: w.t, why: `📦 esperando há ${waitAge(w)} dia${waitAge(w) === 1 ? '' : 's'}`, task: w.t};
-  return {subj: fallbackSubj(), title: 'Escolhe suas 3 de hoje', why: "Nada fixado nem agendado. Adiciona uma tarefa em ✅ Today's 3 — ou descansa 🌿", info:true};
+  // 3. a prazo of mine due in 2 days or less (or late)
+  const due = openDls().find(x => diffDays(today, x.k) <= 2);
+  if (due) return {subj: matchSubj(due.t) || fallbackSubj(), title: due.t, why: `⏳ ${dlWhen(due)}`, task: due.t};
+  return {subj: fallbackSubj(), title: 'Escolhe suas 3 de hoje', why: "Nada fixado nem com prazo perto. Adiciona uma tarefa em ✅ Today's 3 — ou descansa 🌿", info:true};
 }
 
 /* ==================== streaks + garden ==================== */
@@ -877,13 +820,13 @@ function vHome(){
   const tk = tasksOf(today), done = tk.filter(t => t.done).length, exL = peek(today).extra || [], dp = dayPts(today);
   if (ui.open.tasks === undefined) ui.open.tasks = true;
   html += fold('tasks', "✅ Today's 3", tk.length ? `${done}/${tk.length}${exL.length ? ` + ${exL.filter(t => t.done).length}/${exL.length}` : ''}${dp ? ` · ⭐ ${ptsTxt(dp)}` : ''}` : 'vazio', vTasks());
-  const wl = S.wait.length, wf = S.wait.filter(waitFlag).length;
-  if (wl) html += fold('wait', '📦 Esperando', `${wl}${wf ? ` · 🚩${wf}` : ''}`, vWait());
   html += `</div><div class="col">`;
   if (S.settings.dayPhotos) html += vDayPhotos(today);
-  if (st.showCal) { const tev = todayEvents(), dls = deadlines(14);
-    html += fold('cal', '🗓️ Hoje no calendário', st.calUrl ? `${tev.length} evento${tev.length===1?'':'s'}` : 'conectar', vTimeline());
-    html += fold('dl', '⏳ Próximos prazos', dls.length ? `${dls.length}` : '—', vDeadlines(dls)); }
+  const od = openDls(), soon = od.filter(x => diffDays(today, x.k) <= 2).length;
+  if (ui.open.dl === undefined) ui.open.dl = true;
+  html += fold('dl', '⏳ Prazos', od.length ? `${od.length}${soon ? ` · ${soon} perto` : ''}` : 'nenhum', vPrazos());
+  if (st.showCal) { const tev = todayEvents();
+    html += fold('cal', '🗓️ Hoje no calendário', st.calUrl ? `${tev.length} evento${tev.length===1?'':'s'}` : 'conectar', vTimeline()); }
   const ph = photoOfDay();
   if (ph) html += `<button class="photo" data-a="gallery" aria-label="Abrir mood board"><img src="${ph.data}" alt=""><span class="cap">🖼️ foto do dia</span></button>`;
   else html += `<div class="pills"><button class="pill" data-a="settingsMood">🖼️ Adicionar fotos do mood board</button></div>`;
@@ -994,25 +937,24 @@ function vPlanTools(){
     <pre class="small" style="white-space:pre-wrap;margin:0 0 6px">Estudar capítulo 3\n- ler o resumo · 10\n- fazer 5 exercícios · 25</pre>
     <textarea id="planPaste" placeholder="Cola aqui…"></textarea><button class="btn ghost wide" data-a="planPaste">Importar</button></details>`;
 }
-function vWait(){
-  const today = dk(), room = tasksOf(today).length < 3;
-  const list = S.wait.slice().sort((a, b) => (b.on ? -1 : 0) - (a.on ? -1 : 0) || waitFlag(b) - waitFlag(a) || (a.since || '').localeCompare(b.since || ''));
-  let html = `<p class="muted small" style="margin:0 0 6px">Coisas que não deu pra fazer. Ficam aqui quietinhas até você escolher. 🚩 = esperando 3+ dias.</p>`;
-  html += list.map(w => { const age = waitAge(w), fl = waitFlag(w);
-    return `<div class="wait ${fl ? 'flag' : ''}"><div>${fl ? '🚩 ' : ''}${esc(w.t)} <span class="tag">${w.on ? `📅 ${fmtDM(w.on)}` : age === 0 ? 'hoje' : age === 1 ? '1 dia' : `${age} dias`}</span>${(w.steps || []).length ? ` <span class="muted small">· ${w.steps.length} passo${w.steps.length === 1 ? '' : 's'}</span>` : ''}</div>
-      ${fl ? `<p class="small" style="margin:4px 0 0;color:var(--red)">Já esperou ${age} dias. Quebra num pedaço menor, coloca num dia, ou solta?</p>` : ''}
-      <div class="acts">${room ? `<button class="chip" data-a="wToday" data-v="${w.id}">→ Hoje</button>` : ''}<button class="chip" data-a="wSplit" data-v="${w.id}">✂️ Quebrar</button>
-      <label class="row small" style="gap:4px">📅 <input type="date" data-in="wdate:${w.id}" min="${addDays(today, 1)}" value="${esc(w.on || '')}" aria-label="Agendar"></label><button class="chip" data-a="wDrop" data-v="${w.id}">🍃 Soltar</button></div></div>`; }).join('');
-  if (!room) html += `<p class="muted small" style="margin:8px 0 0">Today's 3 está cheio — “→ Hoje” aparece quando abrir espaço.</p>`;
+/* ⏳ prazos: things really due, typed in by her */
+const openDls = () => S.dls.filter(x => !x.done).sort((a, b) => (a.k + (a.hm || '99')).localeCompare(b.k + (b.hm || '99')));
+function dlWhen(x){
+  const dd = diffDays(dk(), x.k), wd = parseYmd(x.k).toLocaleDateString('pt-BR', {weekday:'short'}).replace('.', '');
+  const when = dd < 0 ? `atrasado ${-dd} dia${dd === -1 ? '' : 's'}` : dd === 0 ? 'hoje' : dd === 1 ? 'amanhã' : `em ${dd} dias`;
+  return `${when} · ${wd} ${fmtDM(x.k)}${x.hm ? ' ' + x.hm : ''}`;
+}
+function vPrazos(){
+  const today = dk(), list = openDls();
+  let html = list.map(x => { const dd = diffDays(today, x.k);
+    return `<div class="dl ${dd <= 2 ? 'soon' : ''}"><span>${dd < 0 ? '⚠️' : '⏳'}</span><span><b>${esc(x.t)}</b><br><span class="muted small" style="${dd < 0 ? 'color:var(--red)' : ''}">${esc(dlWhen(x))}</span></span>
+      <button class="pin on" style="opacity:1" data-a="dlDone" data-v="${x.id}" aria-label="Feito">✓</button><button class="pin" style="opacity:.6" data-a="dlDel" data-v="${x.id}" aria-label="Apagar">✕</button></div>`; }).join('')
+    || `<p class="muted small" style="margin:0 0 6px">Nada com prazo. Coloca aqui só o que é entrega de verdade (apresentação, HW, prova).</p>`;
+  html += `<div class="row" style="margin-top:8px;flex-wrap:wrap"><input id="dlT" placeholder="O que vence? ex: HW 13" maxlength="80" style="flex:2 1 160px">
+    <input id="dlK" type="date" min="${today}" aria-label="Data" style="flex:1 1 130px"><input id="dlH" type="time" aria-label="Hora (opcional)" style="flex:1 1 100px">
+    <button class="btn" data-a="dlAdd" aria-label="Adicionar prazo">＋</button></div>`;
   return html;
 }
-function vDeadlines(dls){
-  let html = dls.length ? dls.map(e => `<div class="dl ${e.dd<=2?'soon':''}"><span>${e.exam?'📝':e.kind==='event'?'🔬':'📎'}</span><span>${esc(e.title)}</span><span class="cd">${countdown(e)}</span>${e.builtin && !e.exam && e.kind !== 'event' ? `<button class="pin on" style="opacity:1" data-a="dlDone" data-v="${e.id}" aria-label="Feito">✓</button>` : ''}</div>`).join('')
-    : `<p class="muted">Nada com “EXAM” ou “DUE” nos próximos 14 dias. 🌿</p>`;
-  if (!S.settings.calUrl) html += `<p class="muted small" style="margin:8px 0 0">Conecta o calendário em ⚙️ para ver também seus eventos.</p>`;
-  return html;
-}
-
 function goalsBars(keys, wm, elapsed){
   const list = subjects().filter(s => s.goal > 0);
   if (!list.length) return `<p class="muted">Sem metas semanais. Dá pra criar em ⚙️.</p>`;
@@ -1080,7 +1022,7 @@ function screenFb(m){
 }
 function suggestions(){
   const out = [];
-  for (const e of S.settings.showCal ? deadlines(7) : []) { const id = matchSubj(e.title); out.push(e.exam && id ? `Estudar ${subj(id).name} (${e.title})` : e.title); }
+  for (const x of openDls().filter(x => diffDays(dk(), x.k) <= 7)) out.push(x.t);
   const keys = weekKeys(dk()), wm = sumKeys(totals(), keys);
   for (const s of subjects()) if (s.goal > 0 && (wm[s.id]||0) < s.goal*60) out.push(`${s.name}: ${S.settings.block} min`);
   return [...new Set(out)];
@@ -1200,7 +1142,7 @@ function vSettings(){
   <p class="muted small" style="margin-top:0">Desligado, só some da tela: as fotos que você já tirou continuam guardadas e no backup.</p>
 
   <h3>🗓️ Google Calendar</h3>
-  <label class="row small" style="margin:-4px 0 6px;min-height:44px"><input type="checkbox" data-in="set:showCal" style="width:22px;height:22px;min-height:0;accent-color:var(--leaf)" ${st.showCal ? 'checked' : ''}> Mostrar “Hoje no calendário” e “Próximos prazos” na home (e usar EXAM/DUE no “Faça isso agora”)</label>
+  <label class="row small" style="margin:-4px 0 6px;min-height:44px"><input type="checkbox" data-in="set:showCal" style="width:22px;height:22px;min-height:0;accent-color:var(--leaf)" ${st.showCal ? 'checked' : ''}> Mostrar “Hoje no calendário” na home</label>
   <div class="field"><label>Link do Apps Script (termina em /exec?key=…)</label><input data-in="set:calUrl" value="${esc(st.calUrl)}" placeholder="https://script.google.com/macros/s/…/exec?key=…" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
   <button class="btn ghost" data-a="refresh">↻ Conectar / atualizar</button>
   <p class="muted small">${S.cal.at ? `Última sincronização: ${new Date(S.cal.at).toLocaleString('pt-BR')} · ${S.cal.events.length} eventos` : 'Ainda não conectado.'}${calWarn() ? ' · ⚠️ ' + esc(S.cal.err) : ''}</p>
@@ -1276,7 +1218,6 @@ function vAdd(){
 
 /* ==================== render ==================== */
 function render(){
-  carryOver();
   const v = ui.view;
   $('#view').innerHTML = v === 'timers' ? vTimers() : v === 'review' ? vReview() : v === 'week' ? vWeek() : vHome();
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
@@ -1348,11 +1289,15 @@ function notifyAlarm(a){
     else new Notification('⏰ Começo', opts);
   } catch(e) {}
 }
-function addAlarm(min, label, kind){
+function addAlarm(min, label, kind, sj){
   unlockAudio(); askNotify();
-  const a = {id: 'al' + uid(), label: label || `Timer ${fmtMin(min)}`, end: Date.now() + min*6e4, kind: kind || 'timer'};
+  const a = {id: 'al' + uid(), label: label || `Timer ${fmtMin(min)}${sj ? ' · ' + subj(sj).emoji + ' ' + subj(sj).name : ''}`, end: Date.now() + min*6e4, kind: kind || 'timer'};
+  if (sj) { a.subj = sj; a.start = Date.now(); }
   S.alarms.push(a); save(); scheduleSound(a); keepAwake(); return a.id;
 }
+/* a "timer que toca" tied to a subject logs its minutes there: all of them when it rings, the part done if cancelled early */
+function logAlarm(a, end){ if (!a || !a.subj || a.logged) return 0; a.logged = true;
+  const min = Math.round((Math.min(end, a.end) - a.start) / 6e4); if (min >= 1) S.sessions.push({id: uid(), subj: a.subj, start: a.start, min}); return min; }
 function removeAlarm(id){ silence(id); S.alarms = S.alarms.filter(a => a.id !== id); save(); keepAwake(); updateRing(); }
 function vRing(){
   const r = S.alarms.filter(a => a.rung); if (!r.length) return '';
@@ -1363,7 +1308,7 @@ function updateRing(){ const el = $('#ring'); if (el) el.innerHTML = vRing(); }
 function checkAlarms(){
   const now = Date.now(); let changed = false;
   for (const a of S.alarms) if (!a.rung && now >= a.end) {
-    a.rung = now; changed = true; notifyAlarm(a);
+    a.rung = now; changed = true; notifyAlarm(a); logAlarm(a, a.end);
     if (!ALARM_NODES[a.id]) scheduleSound(a);            // e.g. after a reload
   }
   if (changed) { save(); updateRing(); keepAwake(); try { navigator.vibrate && navigator.vibrate([400, 200, 400, 200, 400]); } catch(e) {} }
@@ -1373,6 +1318,8 @@ function vAlarms(){
   const list = S.alarms.map(a => `<div class="dl"><span>⏰</span><span>${esc(a.label)}</span><span class="altime" data-al="${a.id}">${a.rung ? 'tocando!' : fmtT(a.end - Date.now())}</span>
     <button class="pin on" style="opacity:1" data-a="alarmX" data-v="${a.id}" aria-label="Cancelar">✕</button></div>`).join('');
   return `<div class="card"><b>⏰ Timer que toca</b><p class="muted small" style="margin:2px 0 8px">Um toque = começa. Toca até você parar. Pode ter vários ao mesmo tempo.</p>
+    <p class="small" style="margin:6px 0 0"><b>Conta pra:</b></p>
+    <div class="chips"><button class="chip ${!S.alSubj ? 'on' : ''}" data-a="alSubj" data-v="">— nenhuma</button>${subjects().map(x => `<button class="chip ${S.alSubj === x.id ? 'on' : ''}" data-a="alSubj" data-v="${esc(x.id)}">${x.emoji} ${esc(x.name)}</button>`).join('')}</div>
     <div class="chips">${[5,10,15,20,25,30,45,60].map(n => `<button class="chip big" data-a="alarm" data-v="${n}">${n} min</button>`).join('')}</div>
     <div class="row"><input id="alarmMin" inputmode="numeric" placeholder="outro (min)" maxlength="3"><button class="btn" data-a="alarmCustom">Começar</button></div>
     ${list ? `<div style="margin-top:8px">${list}</div>` : ''}
@@ -1521,9 +1468,12 @@ const A = {
   fold: v => { ui.open[v] = !ui.open[v]; render(); },
   go: () => { const c = ui.card; if (c) startTimer(c.subj, c.plan, c.task, c.taskI); },
   good: () => { ui.open.tasks = true; render(); const n = $('#newTask'); if (n) { n.scrollIntoView({block:'center'}); n.focus(); } },
-  alarm: n => { addAlarm(+n); render(); toast(`⏰ Timer de ${n} min — toca às ${clock(Date.now() + n*6e4)}`); },
+  alarm: n => { const sj = S.alSubj && subjects().some(x => x.id === S.alSubj) ? S.alSubj : ''; addAlarm(+n, '', 'timer', sj); render();
+    toast(`⏰ Timer de ${n} min${sj ? ` pra ${subj(sj).name}` : ''} — toca às ${clock(Date.now() + n*6e4)}`); },
+  alSubj: v => { S.alSubj = v || ''; save(); render(); },
   alarmCustom: () => { const n = parseInt(($('#alarmMin') || {}).value, 10); if (!(n > 0 && n <= 600)) { toast('Digita os minutos 🙂'); return; } A.alarm(n); },
-  alarmX: v => { removeAlarm(v); render(); },
+  alarmX: v => { const a = S.alarms.find(x => x.id === v), m = a && !a.rung ? logAlarm(a, Date.now()) : 0; removeAlarm(v); render();
+    if (m >= 1) toast(`+${fmtMin(m)} de ${subj(a.subj).name} ✓`); },
   stopRing: () => { S.alarms.filter(a => a.rung).forEach(a => removeAlarm(a.id)); updateRing(); render(); },
   start: id => { if (S.timer && S.timer.subj === id) { ui.focusMin = false; finishTimer(false); render(); }
     else if (id === 'prep') { const left = prepBudget(dk()).min - prepDone(dk()); startTimer(id, left >= 5 ? left : 5); if (left < 5) toast('🛠️ O prep de hoje já acabou — o que passar desconta do estudo'); }
@@ -1579,6 +1529,13 @@ const A = {
   addPhotos: () => { const f = $('#photoFile'); f.value = ''; f.click(); },
   delPhoto: async id => { if (!confirm('Remover esta foto do mood board?')) return; try { await IDB.del(id); } catch(e) {} PH = PH.filter(p => p.id !== id); render(); },
   yayClose: () => { $('#yay').classList.remove('show'); },
+  /* ⏳ prazos */
+  dlAdd: () => { const t = ($('#dlT') || {}).value, k = ($('#dlK') || {}).value, hm = ($('#dlH') || {}).value;
+    if (!t || !t.trim()) { toast('Escreve o que vence 🙂'); $('#dlT').focus(); return; }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(k || '')) { toast('Escolhe a data 📅'); $('#dlK').focus(); return; }
+    S.dls.push({id: uid(), t: t.trim().slice(0, 80), k, hm: /^\d{1,2}:\d{2}$/.test(hm || '') ? hm : '', done: false}); ui.open.dl = true; save(); render(); toast('⏳ Prazo adicionado'); },
+  dlDone: v => { const x = S.dls.find(d => d.id === v); if (!x) return; x.done = true; save(); render(); toast('Entregue! 🐞'); },
+  dlDel: v => { if (!confirm('Apagar este prazo?')) return; S.dls = S.dls.filter(d => d.id !== v); save(); render(); },
   /* 📷 / ✅ day photos */
   dayPh: v => { const [k, kind] = v.split('|'); if (dph(k, kind)) { ui.dph = {k, kind}; ui.sheet = 'dayph'; render(); } else A.dayPhPick(v); },
   dayPhPick: v => { const [k, kind] = v.split('|'); ui.dphPick = {k, kind}; const f = $('#dayFile'); f.value = ''; f.click(); },
@@ -1614,16 +1571,8 @@ const A = {
       if (m && items.length) { const mm = m[2] ? Math.min(120, Math.max(5, +m[2])) : guessMin(m[1]); items[items.length - 1].steps.push({t:m[1].slice(0, 80), min:mm, done:false, prep:isPrepTxt(m[1])}); }
       else items.push({t:line.replace(/^\d+[.)]\s*|^#+\s*/, '').slice(0, 80), steps:[]}); }
     const d = day(dk()); d.tasks = d.tasks.filter(t => (t.t || '').trim()); let a = 0, b = 0;
-    for (const it of items) { if (d.tasks.length < 3) { d.tasks.push({t:it.t, done:false, pinned:false, steps:it.steps}); a++; } else { toWait(it, dk()); b++; } }
-    ui.open.tasks = true; save(); render(); toast(`📋 ${a} pro Today's 3${b ? ` · ${b} pro 📦` : ''}`); },
-  /* 📦 */
-  wToday: id => { const w = S.wait.find(x => x.id === id); if (!w) return; const d = day(dk()); d.tasks = d.tasks.filter(t => (t.t || '').trim());
-    if (d.tasks.length >= 3) { toast('Today\'s 3 está cheio 💛'); return; }
-    d.tasks.push(waitToTask(w)); S.wait = S.wait.filter(x => x !== w); ui.open.tasks = true; save(); render(); toast('→ Hoje ✓'); },
-  wSplit: id => { const w = S.wait.find(x => x.id === id); if (!w) return;
-    const v = prompt(`“${w.t}”\n\nQual o menor pedaço disso? Algo de 5–15 min.`, ''); if (!v || !v.trim()) return;
-    w.t = v.trim().slice(0, 80); w.steps = []; w.since = dk(); delete w.on; save(); render(); toast('✂️ Menor = mais fácil de começar'); },
-  wDrop: id => { S.wait = S.wait.filter(x => x.id !== id); save(); render(); toast('🍃 Soltou. Tá tudo bem.'); }
+    for (const it of items) { if (d.tasks.length < 3) { d.tasks.push({t:it.t, done:false, pinned:false, steps:it.steps}); a++; } else b++; }
+    ui.open.tasks = true; save(); render(); toast(`📋 ${a} pro Today's 3${b ? ` · ${b} não couberam (só 3 por dia)` : ''}`); },
 };
 function stepDone(ti, si, on){
   const t = day(dk()).tasks[ti], st = t && (t.steps || [])[si]; if (!st) return;
@@ -1659,11 +1608,6 @@ function onInput(e){
     s[b] = b === 'goal' ? Math.max(0, parseFloat(String(val).replace(',', '.')) || 0) : val;
   } else if (type === 'screen') {
     const p = parseHM(val), d = day(dk()); d.screen = p; const fb = $('#scfb'); if (fb) fb.innerHTML = screenFb(p);
-  } else if (type === 'wdate') {
-    const w = S.wait.find(x => x.id === a); if (!w) return;
-    if (/^\d{4}-\d{2}-\d{2}$/.test(val) && val > dk()) { if (w.on !== val) { w.on = val; save(); render(); toast(`📅 Volta pro Today's 3 em ${fmtDM(val)}`); } }
-    else if (!val && w.on) { delete w.on; save(); render(); }
-    return;
   } else if (type === 'tm') {
     const d = day(addDays(dk(), 1)); while (d.tasks.length < 3) d.tasks.push({t:'', done:false, pinned:false});
     d.tasks[+a].t = String(val).slice(0, 80);
@@ -1680,6 +1624,7 @@ document.addEventListener('change', e => {
 document.addEventListener('keydown', e => {
   if (e.key === 'Enter' && e.target.id === 'newTask') { e.preventDefault(); A.taskAdd(); }
   if (e.key === 'Enter' && e.target.id === 'newExtra') { e.preventDefault(); A.extraAdd(); }
+  if (e.key === 'Enter' && e.target.id === 'dlT') { e.preventDefault(); A.dlAdd(); }
   if (e.key === 'Enter' && /^stepIn-\d+$/.test(e.target.id || '')) { e.preventDefault(); A.stepAdd(e.target.id.slice(7)); } });
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible') return;
