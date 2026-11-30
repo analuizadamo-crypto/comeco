@@ -474,7 +474,7 @@ const dayOfYear = () => { const n = new Date(); return Math.floor((n - new Date(
 function defaults(){
   return { v:1,
     settings:{ name:'', ring:true, why:'Escreve aqui o seu porquê (em ⚙️).', calUrl:'', block:50, brk:10, screenGoal:120,
-      dayStart:'07:00', dayEnd:'22:00', theme:'auto', prepBase:10, semName:'Semestre', semStart:dk(), semEnd:addDays(dk(), 120),
+      dayStart:'07:00', dayEnd:'22:00', theme:'auto', prepBase:10, dayPhotos:true, showCal:false, semName:'Semestre', semStart:dk(), semEnd:addDays(dk(), 120),
       subjects: clone(DEFAULT_SUBJECTS) },
     sessions:[], days:{}, timer:null, brk:null, alarms:[], cal:{at:0, events:[], err:''}, archive:[], lastSubj:'study', lastBackup:0, wait:[], prepAdded:true, prepV2:true };
 }
@@ -738,7 +738,7 @@ function nextAction(){
   const plain = open.find(t => !(t.steps || []).some(x => !x.done));
   if (plain) return {subj: matchSubj(plain.t) || fallbackSubj(), title: plain.t, why: "✅ Today's 3", task: plain.t, taskI: plain.i};
   // 3. EXAM / DUE from Google Calendar
-  const dls = deadlines(7), ex = dls.find(e => e.exam), du = dls.find(e => !e.exam && e.dd <= 2);
+  const dls = S.settings.showCal ? deadlines(7) : [], ex = dls.find(e => e.exam), du = dls.find(e => !e.exam && e.dd <= 2);
   if (ex) { const id = matchSubj(ex.title) || fallbackSubj(); return {subj:id, title:`Estudar pra ${ex.title}`, why:`🗓️ ${ex.title} · ${countdown(ex)}`}; }
   if (du) return {subj: matchSubj(du.title) || fallbackSubj(), title: du.title, why: `🗓️ Entrega ${countdown(du)}`, task: du.title};
   // 4. the oldest thing in 📦 Esperando
@@ -880,10 +880,10 @@ function vHome(){
   const wl = S.wait.length, wf = S.wait.filter(waitFlag).length;
   if (wl) html += fold('wait', '📦 Esperando', `${wl}${wf ? ` · 🚩${wf}` : ''}`, vWait());
   html += `</div><div class="col">`;
-  html += vDayPhotos(today);
-  const tev = todayEvents(), dls = deadlines(14);
-  html += fold('cal', '🗓️ Hoje no calendário', st.calUrl ? `${tev.length} evento${tev.length===1?'':'s'}` : 'conectar', vTimeline());
-  html += fold('dl', '⏳ Próximos prazos', dls.length ? `${dls.length}` : '—', vDeadlines(dls));
+  if (S.settings.dayPhotos) html += vDayPhotos(today);
+  if (st.showCal) { const tev = todayEvents(), dls = deadlines(14);
+    html += fold('cal', '🗓️ Hoje no calendário', st.calUrl ? `${tev.length} evento${tev.length===1?'':'s'}` : 'conectar', vTimeline());
+    html += fold('dl', '⏳ Próximos prazos', dls.length ? `${dls.length}` : '—', vDeadlines(dls)); }
   const ph = photoOfDay();
   if (ph) html += `<button class="photo" data-a="gallery" aria-label="Abrir mood board"><img src="${ph.data}" alt=""><span class="cap">🖼️ foto do dia</span></button>`;
   else html += `<div class="pills"><button class="pill" data-a="settingsMood">🖼️ Adicionar fotos do mood board</button></div>`;
@@ -1056,7 +1056,7 @@ function vReview(){
     ${pts ? `<div class="small">⭐ ${ptsTxt(pts)} hoje</div>` : ''}
     ${pd ? `<div class="small" style="${ov ? 'color:var(--red)' : ''}">🛠️ Prep ${fmtMin(pd)} de ${fmtMin(pb)}${ov ? ` · passou ${fmtMin(ov)}, já descontado do estudo. Amanhã: planeja menos, começa antes 💛` : ' · dentro do limite ✓'}</div>` : ''}
     ${tk.length ? `<div class="small">✅ ${done} de ${tk.length} tarefa${tk.length===1?'':'s'} feita${tk.length===1?'':'s'}${done===tk.length ? ' — todas! 🐞' : ''}</div>` : ''}</div>`;
-  html += `<div class="card"><b>📷 Plano × ✅ O que eu fiz</b><p class="muted small" style="margin:4px 0 10px">Uma foto de cada, se quiser.</p>${vDayPhotos(k)}</div>`;
+  if (S.settings.dayPhotos) html += `<div class="card"><b>📷 Plano × ✅ O que eu fiz</b><p class="muted small" style="margin:4px 0 10px">Uma foto de cada, se quiser.</p>${vDayPhotos(k)}</div>`;
   const sv = d.screen != null ? `${Math.floor(d.screen/60)}:${pad(d.screen%60)}` : '';
   html += `<div class="card"><b>📱 Screen Time de hoje</b><p class="muted small" style="margin:4px 0 10px">Ajustes → Tempo de Uso → um número só.</p>
     <input data-in="screen" inputmode="decimal" placeholder="ex: 1:40 ou 1.40" value="${sv}"><p class="fb" id="scfb">${screenFb(d.screen)}</p></div>`;
@@ -1080,7 +1080,7 @@ function screenFb(m){
 }
 function suggestions(){
   const out = [];
-  for (const e of deadlines(7)) { const id = matchSubj(e.title); out.push(e.exam && id ? `Estudar ${subj(id).name} (${e.title})` : e.title); }
+  for (const e of S.settings.showCal ? deadlines(7) : []) { const id = matchSubj(e.title); out.push(e.exam && id ? `Estudar ${subj(id).name} (${e.title})` : e.title); }
   const keys = weekKeys(dk()), wm = sumKeys(totals(), keys);
   for (const s of subjects()) if (s.goal > 0 && (wm[s.id]||0) < s.goal*60) out.push(`${s.name}: ${S.settings.block} min`);
   return [...new Set(out)];
@@ -1110,7 +1110,7 @@ function vWk(){
     ${hasPrep() ? '<p class="muted small" style="margin:6px 0 0">As barras já descontam o prep que passou do limite.</p>' : ''}</div>`;
   /* 📷 plan × ✅ done, day by day */
   const WD = ['seg','ter','qua','qui','sex','sáb','dom'];
-  html += `<h3>Plano × feito</h3><div class="wdays">${keys.map((k, i) => { const th = kind => { const d = dph(k, kind);
+  if (S.settings.dayPhotos) html += `<h3>Plano × feito</h3><div class="wdays">${keys.map((k, i) => { const th = kind => { const d = dph(k, kind);
       return `<button class="wth ${d ? '' : 'empty'}" data-a="dayPh" data-v="${k}|${kind}" aria-label="${kind === 'plan' ? 'Plano' : 'Feito'} ${fmtDM(k)}">${d ? `<img src="${d}" alt="">` : kind === 'plan' ? '📷' : '✅'}</button>`; };
     return `<div class="wday ${k === today ? 'today' : ''}"><div class="wdh"><b>${WD[i]}</b> <span class="muted">${fmtDM(k)}</span></div><div class="wths">${th('plan')}${th('done')}</div></div>`; }).join('')}</div>`;
   const gym = keys.filter(k => gymDay(T, k)).length;
@@ -1195,7 +1195,12 @@ function vSettings(){
   <input type="file" id="photoFile" accept="image/*" multiple hidden>
   ${PH.length ? `<div class="mood">${PH.map(p => `<div class="ph"><img src="${p.data}" alt="" loading="lazy"><button data-a="delPhoto" data-v="${p.id}" aria-label="Remover">✕</button></div>`).join('')}</div>` : ''}
 
+  <h3>📷 Fotos plano × feito</h3>
+  <label class="row small" style="margin:-4px 0 6px;min-height:44px"><input type="checkbox" data-in="set:dayPhotos" style="width:22px;height:22px;min-height:0;accent-color:var(--leaf)" ${st.dayPhotos ? 'checked' : ''}> Mostrar 📷 Plano do dia e ✅ O que eu fiz (home, Review e Semana)</label>
+  <p class="muted small" style="margin-top:0">Desligado, só some da tela: as fotos que você já tirou continuam guardadas e no backup.</p>
+
   <h3>🗓️ Google Calendar</h3>
+  <label class="row small" style="margin:-4px 0 6px;min-height:44px"><input type="checkbox" data-in="set:showCal" style="width:22px;height:22px;min-height:0;accent-color:var(--leaf)" ${st.showCal ? 'checked' : ''}> Mostrar “Hoje no calendário” e “Próximos prazos” na home (e usar EXAM/DUE no “Faça isso agora”)</label>
   <div class="field"><label>Link do Apps Script (termina em /exec?key=…)</label><input data-in="set:calUrl" value="${esc(st.calUrl)}" placeholder="https://script.google.com/macros/s/…/exec?key=…" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
   <button class="btn ghost" data-a="refresh">↻ Conectar / atualizar</button>
   <p class="muted small">${S.cal.at ? `Última sincronização: ${new Date(S.cal.at).toLocaleString('pt-BR')} · ${S.cal.events.length} eventos` : 'Ainda não conectado.'}${calWarn() ? ' · ⚠️ ' + esc(S.cal.err) : ''}</p>
